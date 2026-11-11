@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v24";
+const CACHE_NAME = "idiomas-app-v26";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -18,6 +18,9 @@ const APP_ASSETS = [
   "./curriculum-b1.js",
   "./curriculum-b2-c2.js",
   "./learning-resources.js",
+  "./vendor/supabase.js",
+  "./config.js",
+  "./api.js",
   "./gamification.js",
   "./effects.js",
   "./script.js",

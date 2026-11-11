@@ -137,6 +137,22 @@ let game = Gamification.sanitizeState(null);
 let lessonMistakes = 0;
 let combo = 0;
 let isFinishing = false;
+let currentUser = null;
+let profileName = "";
+let syncPromise = null;
+const REMOTE_TIMEOUT_MS = 4000;
+const SOUND_STORAGE_KEY = "idiomas-sp-sound";
+const accountButton = document.getElementById("accountButton");
+const authDialog = document.getElementById("authDialog");
+const authStatus = document.getElementById("authStatus");
+const syncQueue = Api.createSyncQueue({
+  load: () => game.pending,
+  save: (items) => {
+    game.pending = items;
+    saveGame();
+  },
+  send: (item) => Api.completeLesson(item.id, item.mistakes)
+});
 
 function getStep(key) {
   const [lessonId, rawIndex] = key.split(":");
@@ -207,12 +223,7 @@ function setCurriculum(languageId) {
     unit.lessons.map((lesson) => ({ unit, lesson }))
   );
   lessonById = new Map(availableLessons.map(({ lesson }) => [lesson.id, lesson]));
-  const language = languageId.replace(/(?:A2|B1|B2|C1|C2)$/u, "");
-  storageKey = languageId === "it"
-    ? "idiomas-sp-progress-v3"
-    : curriculum.metadata.level !== "A1"
-      ? `idiomas-sp-progress-${language}-${curriculum.metadata.level.toLowerCase()}-v1`
-      : `idiomas-sp-progress-${language}-v1`;
+  storageKey = storageKeyFor(languageId);
   legacyStorageKey = languageId === "it" ? "idiomas-sp-progress-v2" : null;
   progress = loadProgress();
   document.getElementById("courseEyebrow").textContent = `Curso ${curriculum.metadata.level} · ${curriculum.metadata.languageName}`;
@@ -221,6 +232,16 @@ function setCurriculum(languageId) {
     : `${curriculum.metadata.languageName} ${curriculum.metadata.level} · ${
       { A2: "Elemental", B1: "Intermedio", B2: "Avanzado", C1: "Dominio", C2: "Maestría" }[curriculum.metadata.level]
     }`;
+}
+
+function storageKeyFor(languageId) {
+  const level = curricula[languageId].metadata.level;
+  const language = languageId.replace(/(?:A2|B1|B2|C1|C2)$/u, "");
+  return languageId === "it"
+    ? "idiomas-sp-progress-v3"
+    : level !== "A1"
+      ? `idiomas-sp-progress-${language}-${level.toLowerCase()}-v1`
+      : `idiomas-sp-progress-${language}-v1`;
 }
 
 function loadProgress() {
@@ -287,7 +308,17 @@ function renderLanguages() {
     button.type = "button";
     button.className = `language-card${language.available ? " available" : ""}`;
     button.disabled = !language.available;
-    button.innerHTML = `<span class="language-flag" aria-hidden="true">${language.flag}</span><span class="language-name">${language.name}</span><span class="language-status">${language.available ? "Empezar" : "Próximamente"}</span>`;
+    const flag = document.createElement("span");
+    flag.className = "language-flag";
+    flag.setAttribute("aria-hidden", "true");
+    flag.textContent = language.flag;
+    const name = document.createElement("span");
+    name.className = "language-name";
+    name.textContent = language.name;
+    const status = document.createElement("span");
+    status.className = "language-status";
+    status.textContent = language.available ? "Empezar" : "Próximamente";
+    button.append(flag, name, status);
     if (language.available) button.addEventListener("click", () => openCourse(language.id));
     languageGrid.append(button);
   });
@@ -1351,8 +1382,246 @@ async function finishLesson(lesson) {
   });
   game = result.state;
   saveGame();
+  let shown = { xpGained: result.xpGained, totalXp: game.xp, streak: game.streak };
+
+  if (currentUser && Api.isEnabled()) {
+    const unitId = availableLessons.find((entry) => entry.lesson.id === lesson.id)?.unit.id;
+    const remoteId = Api.remoteLessonId(curriculum.metadata, unitId, lesson.id);
+    try {
+      // El servidor es la autoridad; si tarda o no hay red, vale el cálculo local y se reintenta luego.
+      const remote = await withTimeout(Api.completeLesson(remoteId, lessonMistakes), REMOTE_TIMEOUT_MS);
+      game.xp = remote.totalXp;
+      game.streak = remote.streak;
+      saveGame();
+      shown = remote;
+    } catch (error) {
+      if (error.message !== "invalid_lesson") syncQueue.enqueue({ id: remoteId, mistakes: lessonMistakes });
+    }
+  }
+
   renderHud();
-  showCompletion({ xpGained: result.xpGained, totalXp: game.xp, streak: game.streak });
+  showCompletion(shown);
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("network")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+// Lecciones completadas en este dispositivo, en todos los cursos, con su identificador remoto.
+function collectLocalCompletions() {
+  const completions = [];
+  for (const [languageId, course] of Object.entries(curricula)) {
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(storageKeyFor(languageId)) || "null");
+    } catch (error) {
+      console.error("No se pudo leer el progreso guardado de un curso:", error);
+    }
+    if (!stored || !Array.isArray(stored.completedLessons)) continue;
+    const completed = new Set(stored.completedLessons);
+    course.units.forEach((unit) => unit.lessons.forEach((lesson) => {
+      if (completed.has(lesson.id)) {
+        // mistakes: 1 evita regalar el bono de «sin errores» a lecciones cuyo detalle no se guardó.
+        completions.push({ id: Api.remoteLessonId(course.metadata, unit.id, lesson.id), mistakes: 1 });
+      }
+    }));
+  }
+  return completions;
+}
+
+// Añade al progreso local las lecciones que la cuenta ya tiene completadas en el servidor.
+function mergeRemoteCompletions(remoteIds) {
+  const remote = new Set(remoteIds);
+  let currentCourseChanged = false;
+  for (const [languageId, course] of Object.entries(curricula)) {
+    const lessonIds = course.units.flatMap((unit) => unit.lessons
+      .filter((lesson) => remote.has(Api.remoteLessonId(course.metadata, unit.id, lesson.id)))
+      .map((lesson) => lesson.id));
+    if (!lessonIds.length) continue;
+    if (languageId === curriculumKey) {
+      const missing = lessonIds.filter((id) => !progress.completedLessons.includes(id));
+      if (missing.length) {
+        progress.completedLessons.push(...missing);
+        saveProgress();
+        currentCourseChanged = true;
+      }
+      continue;
+    }
+    try {
+      const key = storageKeyFor(languageId);
+      const parsed = JSON.parse(localStorage.getItem(key) || "null");
+      const stored = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      const completed = Array.isArray(stored.completedLessons) ? stored.completedLessons : [];
+      const merged = [...new Set([...completed, ...lessonIds])];
+      if (merged.length !== completed.length) {
+        localStorage.setItem(key, JSON.stringify({
+          ...stored,
+          completedLessons: merged,
+          reviewIds: Array.isArray(stored.reviewIds) ? stored.reviewIds : []
+        }));
+      }
+    } catch (error) {
+      console.error("No se pudo combinar el progreso de un curso:", error);
+    }
+  }
+  if (currentCourseChanged && !screens.course.hidden) renderCourse();
+}
+
+function syncNow() {
+  if (!syncPromise) {
+    syncPromise = runSync().finally(() => {
+      syncPromise = null;
+    });
+  }
+  return syncPromise;
+}
+
+async function runSync() {
+  if (!Api.isEnabled()) return;
+  setCurrentUser(await Api.getUser());
+  if (!currentUser) return;
+  try {
+    if (game.syncedUserId !== currentUser.id) {
+      collectLocalCompletions().forEach((item) => syncQueue.enqueue(item));
+      await Api.updateProfile(null, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      game.syncedUserId = currentUser.id;
+      saveGame();
+    }
+    const { remaining } = await syncQueue.flush();
+    mergeRemoteCompletions(await Api.fetchCompletedLessons());
+    const profile = await Api.fetchProfile();
+    if (!profile) return;
+    profileName = profile.displayName;
+    // Con envíos pendientes el estado local va por delante: no se pisa hasta vaciar la cola.
+    if (remaining === 0) {
+      game.xp = profile.xp;
+      game.streak = profile.streak;
+      game.lastActiveDate = profile.lastActiveDate;
+      saveGame();
+      renderHud();
+    }
+    renderAccount();
+  } catch (error) {
+    // Sin red o con el servidor caído la app sigue en local; se reintenta al volver la conexión.
+  }
+}
+
+function setCurrentUser(user) {
+  currentUser = user;
+  if (!user) profileName = "";
+  renderAccount();
+}
+
+function renderAccount() {
+  accountButton.hidden = !Api.isEnabled();
+  accountButton.textContent = currentUser
+    ? `👤 ${profileName || currentUser.email || "Mi cuenta"}`
+    : "Guardar mi progreso";
+  document.getElementById("authSignedOut").hidden = Boolean(currentUser);
+  document.getElementById("authSignedIn").hidden = !currentUser;
+  document.getElementById("authTitle").textContent = currentUser ? "Tu cuenta" : "Guarda tu progreso";
+  document.getElementById("authEmailLabel").textContent = currentUser?.email || "";
+}
+
+function setAuthStatus(message, isError = false) {
+  authStatus.textContent = message;
+  authStatus.classList.toggle("auth-status-error", isError);
+}
+
+function openAuthDialog() {
+  setAuthStatus("");
+  renderAccount();
+  document.getElementById("authName").value = profileName;
+  authDialog.showModal();
+}
+
+async function submitSignIn(event) {
+  event.preventDefault();
+  const email = document.getElementById("authEmail").value.trim();
+  const submit = document.getElementById("authSubmit");
+  if (!Api.isValidEmail(email)) {
+    setAuthStatus(Api.userMessage("invalid_email"), true);
+    document.getElementById("authEmail").focus();
+    return;
+  }
+  submit.disabled = true;
+  setAuthStatus("Enviando enlace…");
+  try {
+    await Api.signIn(email);
+    setAuthStatus(`Te enviamos un enlace a ${email}. Ábrelo en este dispositivo para entrar.`);
+  } catch (error) {
+    setAuthStatus(Api.userMessage(error.message), true);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function submitDisplayName(event) {
+  event.preventDefault();
+  const name = document.getElementById("authName").value.trim();
+  if (!Api.isValidDisplayName(name)) {
+    setAuthStatus(Api.userMessage("invalid_name"), true);
+    document.getElementById("authName").focus();
+    return;
+  }
+  try {
+    await Api.updateProfile(name, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    profileName = name;
+    renderAccount();
+    setAuthStatus("Nombre guardado.");
+  } catch (error) {
+    setAuthStatus(Api.userMessage(error.message), true);
+  }
+}
+
+async function signOutAccount() {
+  try {
+    // Último intento de enviar lo pendiente antes de salir; si falla, se pierde solo la cola.
+    await syncQueue.flush();
+    await Api.signOut();
+  } catch (error) {
+    setAuthStatus(Api.userMessage(error.message), true);
+    return;
+  }
+  game = Gamification.sanitizeState(null);
+  saveGame();
+  setCurrentUser(null);
+  renderHud();
+  authDialog.close();
+}
+
+function renderSoundToggle() {
+  let enabled = false;
+  try {
+    enabled = localStorage.getItem(SOUND_STORAGE_KEY) === "on";
+  } catch (error) {
+    enabled = false;
+  }
+  const toggle = document.getElementById("soundToggle");
+  toggle.setAttribute("aria-pressed", String(enabled));
+  toggle.textContent = enabled ? "🔊 Sonido" : "🔇 Sonido";
+  return enabled;
+}
+
+function toggleSound() {
+  try {
+    localStorage.setItem(SOUND_STORAGE_KEY, renderSoundToggle() ? "off" : "on");
+  } catch (error) {
+    console.error("No se pudo guardar la preferencia de sonido:", error);
+  }
+  if (renderSoundToggle()) Effects.chime();
 }
 
 function finishReview() {
@@ -1361,6 +1630,11 @@ function finishReview() {
   game = Gamification.applyActivity(loadGame(), todayKey());
   saveGame();
   renderHud();
+  if (currentUser && Api.isEnabled()) {
+    Api.touchStreak().catch(() => {
+      // La racha local ya cuenta; el servidor se pondrá al día en la siguiente lección.
+    });
+  }
   showScreen("course");
   renderCourse();
 }
@@ -1473,6 +1747,23 @@ audioBtn.addEventListener("click", playAudio);
 setCurriculum("it");
 game = loadGame();
 renderHud();
+renderSoundToggle();
+renderAccount();
+document.getElementById("soundToggle").addEventListener("click", toggleSound);
+accountButton.addEventListener("click", openAuthDialog);
+document.getElementById("closeAuth").addEventListener("click", () => authDialog.close());
+document.getElementById("authSignedOut").addEventListener("submit", submitSignIn);
+document.getElementById("authSignedIn").addEventListener("submit", submitDisplayName);
+document.getElementById("authSignOut").addEventListener("click", signOutAccount);
+window.addEventListener("online", syncNow);
+if (Api.isEnabled()) {
+  Api.onAuthChange((user) => {
+    const changed = (user?.id || null) !== (currentUser?.id || null);
+    setCurrentUser(user);
+    if (user && changed) syncNow();
+  });
+  syncNow();
+}
 renderLanguages();
 showScreen("home");
 

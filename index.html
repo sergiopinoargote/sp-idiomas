@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://ggcmeakozqbaqjnogpnu.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#101a2f">
   <meta name="description" content="Aprende idiomas con lecciones cortas y gratuitas.">
   <title>SP Idiomas</title>
@@ -23,6 +24,10 @@
         <span class="hud-pill hud-level" id="hudLevel" role="img" aria-label="Nivel 1">Nv. 1</span>
       </div>
     </header>
+    <div class="account-bar">
+      <button class="chip-button" id="soundToggle" type="button" aria-pressed="false">🔇 Sonido</button>
+      <button class="chip-button account-button" id="accountButton" type="button" hidden>Guardar mi progreso</button>
+    </div>
 
     <main>
       <section class="screen" id="homeScreen">
@@ -121,6 +126,32 @@
         </footer>
       </dialog>
 
+      <dialog class="assessment-dialog auth-dialog" id="authDialog" aria-labelledby="authTitle">
+        <div class="assessment-header">
+          <div>
+            <p class="eyebrow">Tu cuenta</p>
+            <h2 id="authTitle">Guarda tu progreso</h2>
+          </div>
+          <button class="dialog-close" id="closeAuth" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <form class="auth-panel" id="authSignedOut" novalidate>
+          <p>Te enviamos un enlace por correo para entrar, sin contraseña. Tu racha, tus puntos y tus lecciones quedarán guardados en tu cuenta.</p>
+          <label for="authEmail">Correo electrónico</label>
+          <input class="writing-input" id="authEmail" type="email" name="email" autocomplete="email"
+            inputmode="email" maxlength="254" required placeholder="nombre@correo.com">
+          <button class="check-btn" id="authSubmit" type="submit">Enviarme un enlace</button>
+        </form>
+        <form class="auth-panel" id="authSignedIn" novalidate hidden>
+          <p>Sesión iniciada como <strong id="authEmailLabel"></strong>.</p>
+          <label for="authName">Nombre visible</label>
+          <input class="writing-input" id="authName" type="text" name="name" autocomplete="nickname"
+            maxlength="30" placeholder="Entre 2 y 30 caracteres">
+          <button class="check-btn" id="authSaveName" type="submit">Guardar</button>
+          <button class="secondary-button" id="authSignOut" type="button">Salir</button>
+        </form>
+        <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+      </dialog>
+
       <section class="screen lesson-screen" id="lessonScreen" hidden>
         <div class="header">
           <button class="close-btn" id="exitLesson" type="button" aria-label="Volver al curso">←</button>
@@ -195,6 +226,9 @@
   <script src="./curriculum-b1.js" defer></script>
   <script src="./curriculum-b2-c2.js" defer></script>
   <script src="./learning-resources.js" defer></script>
+  <script src="./vendor/supabase.js" defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./api.js" defer></script>
   <script src="./gamification.js" defer></script>
   <script src="./effects.js" defer></script>
   <script src="./script.js" defer></script>
