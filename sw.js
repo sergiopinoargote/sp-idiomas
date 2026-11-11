@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v26";
+const CACHE_NAME = "idiomas-app-v27";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -60,6 +60,20 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cachedPage) =>
         cachedPage || caches.match("./index.html").then((appShell) => appShell || fetch(request))
       )
+    );
+    return;
+  }
+
+  // config.js se pide primero a la red: así un cambio de clave llega sin esperar a otra versión de caché.
+  if (requestUrl.pathname.endsWith("/config.js")) {
+    event.respondWith(
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(request))
     );
     return;
   }

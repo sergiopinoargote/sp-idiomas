@@ -1587,6 +1587,10 @@ input:focus-visible {
   line-height: 1.5;
 }
 
+.auth-panel .auth-note {
+  font-size: 13px;
+}
+
 .auth-panel label {
   font-size: 14px;
   font-weight: 700;

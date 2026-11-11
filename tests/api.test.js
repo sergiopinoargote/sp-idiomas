@@ -88,3 +88,10 @@ test("dos vaciados simultáneos de la cola no envían dos veces", async () => {
 test("sin configuración la API queda desactivada", () => {
   assert.equal(Api.isEnabled(), false);
 });
+
+test("solo se reenvían las lecciones locales que el servidor no tiene", () => {
+  const local = [{ id: "a", mistakes: 1 }, { id: "b", mistakes: 1 }, { id: "c", mistakes: 1 }];
+  assert.deepEqual(Api.missingCompletions(local, ["b", "z"]), [{ id: "a", mistakes: 1 }, { id: "c", mistakes: 1 }]);
+  assert.deepEqual(Api.missingCompletions(local, ["a", "b", "c"]), []);
+  assert.deepEqual(Api.missingCompletions([], ["a"]), []);
+});

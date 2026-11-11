@@ -48,6 +48,12 @@
     return typeof value === "string" && NAME_PATTERN.test(value);
   }
 
+  // Lecciones completadas en el dispositivo que el servidor todavía no tiene.
+  function missingCompletions(localItems, remoteIds) {
+    const remote = new Set(remoteIds);
+    return localItems.filter((item) => !remote.has(item.id));
+  }
+
   // Cola persistente de lecciones por enviar. `send` debe rechazar con un Error cuyo
   // mensaje sea un código de errorCode.
   function createSyncQueue({ send, load, save }) {
@@ -226,7 +232,7 @@
   }
 
   return {
-    remoteLessonId, errorCode, userMessage, isValidEmail, isValidDisplayName, createSyncQueue,
+    remoteLessonId, errorCode, userMessage, isValidEmail, isValidDisplayName, missingCompletions, createSyncQueue,
     isEnabled, getUser, onAuthChange, signIn, signOut, completeLesson, touchStreak, fetchProfile,
     fetchCompletedLessons, updateProfile
   };

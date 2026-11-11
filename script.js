@@ -141,7 +141,14 @@ const openUnitsByCourse = new Map();
 let currentUser = null;
 let profileName = "";
 let syncPromise = null;
-const REMOTE_TIMEOUT_MS = 4000;
+let syncQueued = false;
+let syncGeneration = 0;
+let syncRetryTimer = null;
+let lastSyncAt = 0;
+let completionToken = 0;
+const SYNC_THROTTLE_MS = 60000;
+const SYNC_RETRY_MS = 30000;
+const remoteResults = new Map();
 const SOUND_STORAGE_KEY = "idiomas-sp-sound";
 const accountButton = document.getElementById("accountButton");
 const authDialog = document.getElementById("authDialog");
@@ -152,7 +159,9 @@ const syncQueue = Api.createSyncQueue({
     game.pending = items;
     saveGame();
   },
-  send: (item) => Api.completeLesson(item.id, item.mistakes)
+  send: async (item) => {
+    remoteResults.set(item.id, await Api.completeLesson(item.id, item.mistakes));
+  }
 });
 
 function getStep(key) {
@@ -1429,9 +1438,15 @@ function showCompletion({ xpGained, totalXp, streak }) {
   document.getElementById("completeTitle").focus();
 }
 
-async function finishLesson(lesson) {
+// Hay cuenta asociada aunque la sesión no se pueda leer ahora mismo (por ejemplo, sin conexión).
+function isAccountLinked() {
+  return Api.isEnabled() && Boolean(currentUser || game.syncedUserId);
+}
+
+function finishLesson(lesson) {
   if (isFinishing) return;
   isFinishing = true;
+  const mistakes = lessonMistakes;
   // Se relee lo guardado por si otra pestaña completó la misma lección.
   progress = loadProgress();
   game = loadGame();
@@ -1440,47 +1455,31 @@ async function finishLesson(lesson) {
     progress.completedLessons.push(lesson.id);
     saveProgress();
   }
-  const result = Gamification.applyCompletion(game, {
-    firstTime,
-    mistakes: lessonMistakes,
-    today: todayKey()
-  });
+  const result = Gamification.applyCompletion(game, { firstTime, mistakes, today: todayKey() });
   game = result.state;
   saveGame();
-  let shown = { xpGained: result.xpGained, totalXp: game.xp, streak: game.streak };
 
-  if (currentUser && Api.isEnabled()) {
+  // Con cuenta, la lección se encola antes de cualquier llamada de red: así nunca se pierde.
+  let remoteId = null;
+  if (isAccountLinked()) {
     const unitId = availableLessons.find((entry) => entry.lesson.id === lesson.id)?.unit.id;
-    const remoteId = Api.remoteLessonId(curriculum.metadata, unitId, lesson.id);
-    try {
-      // El servidor es la autoridad; si tarda o no hay red, vale el cálculo local y se reintenta luego.
-      const remote = await withTimeout(Api.completeLesson(remoteId, lessonMistakes), REMOTE_TIMEOUT_MS);
-      game.xp = remote.totalXp;
-      game.streak = remote.streak;
-      saveGame();
-      shown = remote;
-    } catch (error) {
-      if (error.message !== "invalid_lesson") syncQueue.enqueue({ id: remoteId, mistakes: lessonMistakes });
-    }
+    remoteId = Api.remoteLessonId(curriculum.metadata, unitId, lesson.id);
+    syncQueue.enqueue({ id: remoteId, mistakes });
   }
 
+  // La pantalla final sale al instante con el cálculo local y se corrige si el servidor dice otra cosa.
+  const shown = { xpGained: result.xpGained, totalXp: game.xp, streak: game.streak };
+  const token = ++completionToken;
   renderHud();
   showCompletion(shown);
-}
-
-function withTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("network")), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
+  if (!remoteId) return;
+  syncNow().then(() => {
+    const remote = remoteResults.get(remoteId);
+    remoteResults.delete(remoteId);
+    if (!remote || token !== completionToken || screens.complete.hidden) return;
+    if (remote.xpGained !== shown.xpGained || remote.totalXp !== shown.totalXp || remote.streak !== shown.streak) {
+      showCompletion(remote);
+    }
   });
 }
 
@@ -1545,32 +1544,66 @@ function mergeRemoteCompletions(remoteIds) {
 }
 
 function syncNow() {
-  if (!syncPromise) {
-    syncPromise = runSync().finally(() => {
-      syncPromise = null;
-    });
+  if (syncPromise) {
+    // Lo que se encole mientras hay una sincronización en curso se envía en otra pasada.
+    syncQueued = true;
+    return syncPromise;
   }
+  syncPromise = (async () => {
+    do {
+      syncQueued = false;
+      await runSync();
+    } while (syncQueued);
+  })().finally(() => {
+    syncPromise = null;
+    const hasPending = game.pending.length > 0 || game.pendingTouch;
+    if (hasPending && currentUser && !syncRetryTimer) {
+      syncRetryTimer = setTimeout(() => {
+        syncRetryTimer = null;
+        syncNow();
+      }, SYNC_RETRY_MS);
+    }
+  });
   return syncPromise;
 }
 
 async function runSync() {
   if (!Api.isEnabled()) return;
-  setCurrentUser(await Api.getUser());
+  const generation = syncGeneration;
+  const user = await Api.getUser();
+  if (generation !== syncGeneration) return;
+  // Sin red la sesión puede no leerse: se conserva la última cuenta conocida en vez de darla por cerrada.
+  if (user) setCurrentUser(user);
   if (!currentUser) return;
+  const userId = currentUser.id;
+  // Cierto si la persona salió o cambió de cuenta mientras esperábamos una respuesta.
+  const isStale = () => generation !== syncGeneration || currentUser?.id !== userId;
+  lastSyncAt = Date.now();
   try {
-    if (game.syncedUserId !== currentUser.id) {
-      collectLocalCompletions().forEach((item) => syncQueue.enqueue(item));
+    if (game.syncedUserId !== userId) {
       await Api.updateProfile(null, Intl.DateTimeFormat().resolvedOptions().timeZone);
-      game.syncedUserId = currentUser.id;
+      if (isStale()) return;
+      game.syncedUserId = userId;
       saveGame();
     }
-    const { remaining } = await syncQueue.flush();
-    mergeRemoteCompletions(await Api.fetchCompletedLessons());
+    if (game.pendingTouch) {
+      await Api.touchStreak();
+      if (isStale()) return;
+      game.pendingTouch = false;
+      saveGame();
+    }
+    // En cada sincronización se sube todo lo local que el servidor no tenga, no solo la primera vez.
+    const remoteIds = await Api.fetchCompletedLessons();
+    if (isStale()) return;
+    Api.missingCompletions(collectLocalCompletions(), remoteIds).forEach((item) => syncQueue.enqueue(item));
+    await syncQueue.flush();
+    if (isStale()) return;
+    mergeRemoteCompletions(remoteIds);
     const profile = await Api.fetchProfile();
-    if (!profile) return;
+    if (isStale() || !profile) return;
     profileName = profile.displayName;
     // Con envíos pendientes el estado local va por delante: no se pisa hasta vaciar la cola.
-    if (remaining === 0) {
+    if (game.pending.length === 0 && !game.pendingTouch) {
       game.xp = profile.xp;
       game.streak = profile.streak;
       game.lastActiveDate = profile.lastActiveDate;
@@ -1579,7 +1612,10 @@ async function runSync() {
     }
     renderAccount();
   } catch (error) {
-    // Sin red o con el servidor caído la app sigue en local; se reintenta al volver la conexión.
+    // Sin red la app sigue en local y se reintenta después; cualquier otro fallo se deja registrado.
+    if (!["network", "not_authenticated"].includes(error?.message)) {
+      console.error("La sincronización no pudo completarse:", error);
+    }
   }
 }
 
@@ -1593,7 +1629,7 @@ function renderAccount() {
   accountButton.hidden = !Api.isEnabled();
   accountButton.textContent = currentUser
     ? `👤 ${profileName || currentUser.email || "Mi cuenta"}`
-    : "Guardar mi progreso";
+    : game.syncedUserId ? "👤 Sin conexión" : "Guardar mi progreso";
   document.getElementById("authSignedOut").hidden = Boolean(currentUser);
   document.getElementById("authSignedIn").hidden = !currentUser;
   document.getElementById("authTitle").textContent = currentUser ? "Tu cuenta" : "Guarda tu progreso";
@@ -1652,19 +1688,20 @@ async function submitDisplayName(event) {
 }
 
 async function signOutAccount() {
+  // Invalida cualquier sincronización en curso para que no devuelva datos de la cuenta al dispositivo.
+  syncGeneration += 1;
+  clearTimeout(syncRetryTimer);
+  syncRetryTimer = null;
   try {
-    // Último intento de enviar lo pendiente antes de salir; si falla, se pierde solo la cola.
-    await syncQueue.flush();
     await Api.signOut();
   } catch (error) {
-    setAuthStatus(Api.userMessage(error.message), true);
-    return;
+    // supabase-js borra la sesión local antes de avisar al servidor: aunque falle la red, ya se salió.
   }
   game = Gamification.sanitizeState(null);
   saveGame();
   setCurrentUser(null);
   renderHud();
-  authDialog.close();
+  if (authDialog.open) authDialog.close();
 }
 
 function renderSoundToggle() {
@@ -1695,10 +1732,11 @@ function finishReview() {
   game = Gamification.applyActivity(loadGame(), todayKey());
   saveGame();
   renderHud();
-  if (currentUser && Api.isEnabled()) {
-    Api.touchStreak().catch(() => {
-      // La racha local ya cuenta; el servidor se pondrá al día en la siguiente lección.
-    });
+  if (isAccountLinked()) {
+    // Queda anotado hasta que el servidor lo confirme, también si ahora no hay red.
+    game.pendingTouch = true;
+    saveGame();
+    syncNow();
   }
   showScreen("course");
   renderCourse();
@@ -1820,12 +1858,29 @@ document.getElementById("closeAuth").addEventListener("click", () => authDialog.
 document.getElementById("authSignedOut").addEventListener("submit", submitSignIn);
 document.getElementById("authSignedIn").addEventListener("submit", submitDisplayName);
 document.getElementById("authSignOut").addEventListener("click", signOutAccount);
-window.addEventListener("online", syncNow);
+window.addEventListener("online", () => syncNow());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  const hasPending = game.pending.length > 0 || game.pendingTouch;
+  // Al volver a la app se envía lo pendiente y, cada cierto tiempo, se trae lo hecho en otros dispositivos.
+  if (hasPending || Date.now() - lastSyncAt > SYNC_THROTTLE_MS) syncNow();
+});
 if (Api.isEnabled()) {
-  Api.onAuthChange((user) => {
-    const changed = (user?.id || null) !== (currentUser?.id || null);
+  Api.onAuthChange((user, event) => {
+    if (event === "SIGNED_OUT") {
+      // Sesión cerrada desde fuera (caducada o revocada): se desvincula sin borrar lo hecho en el dispositivo.
+      if (currentUser || game.syncedUserId) {
+        syncGeneration += 1;
+        game.syncedUserId = null;
+        saveGame();
+      }
+      setCurrentUser(null);
+      return;
+    }
+    if (!user) return;
+    const changed = user.id !== currentUser?.id;
     setCurrentUser(user);
-    if (user && changed) syncNow();
+    if (changed) syncNow();
   });
   syncNow();
 }

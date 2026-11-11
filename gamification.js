@@ -60,7 +60,7 @@
   }
 
   function emptyState() {
-    return { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null };
+    return { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false };
   }
 
   function wholeNumber(value) {
@@ -84,7 +84,8 @@
       streak: hasDate ? streak : 0,
       lastActiveDate: hasDate ? raw.lastActiveDate : null,
       pending,
-      syncedUserId: typeof raw.syncedUserId === "string" ? raw.syncedUserId : null
+      syncedUserId: typeof raw.syncedUserId === "string" ? raw.syncedUserId : null,
+      pendingTouch: raw.pendingTouch === true
     };
   }
 

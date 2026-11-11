@@ -38,7 +38,7 @@ test("desbloqueo", () => {
 });
 
 test("estado corrupto vuelve a valores por defecto", () => {
-  const empty = { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null };
+  const empty = { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false };
   for (const raw of [null, "x", [], { xp: -5, streak: "9", pending: "no" }, { xp: NaN }]) {
     assert.deepEqual(G.sanitizeState(raw), empty);
   }
@@ -47,7 +47,10 @@ test("estado corrupto vuelve a valores por defecto", () => {
       xp: 30.7, streak: 2, lastActiveDate: "2026-11-10",
       pending: [{ id: "a", mistakes: 1 }, { id: 5 }, { id: "a", mistakes: 0 }]
     }),
-    { xp: 30, streak: 2, lastActiveDate: "2026-11-10", pending: [{ id: "a", mistakes: 1 }], syncedUserId: null }
+    {
+      xp: 30, streak: 2, lastActiveDate: "2026-11-10", pending: [{ id: "a", mistakes: 1 }],
+      syncedUserId: null, pendingTouch: false
+    }
   );
 });
 
@@ -64,4 +67,11 @@ test("applyCompletion no muta y solo premia la primera vez", () => {
 test("applyActivity mantiene la racha sin dar XP", () => {
   const state = G.applyActivity(G.sanitizeState({ xp: 40, streak: 3, lastActiveDate: "2026-11-10" }), "2026-11-11");
   assert.deepEqual([state.xp, state.streak, state.lastActiveDate], [40, 4, "2026-11-11"]);
+});
+
+test("la actividad pendiente de enviar sobrevive al guardado y solo acepta booleanos", () => {
+  assert.equal(G.sanitizeState({ xp: 1, streak: 1, pendingTouch: true }).pendingTouch, true);
+  assert.equal(G.sanitizeState({ xp: 1, streak: 1, pendingTouch: "sí" }).pendingTouch, false);
+  const next = G.applyActivity(G.sanitizeState({ xp: 1, streak: 1, pendingTouch: true }), "2026-11-11");
+  assert.equal(next.pendingTouch, true);
 });
