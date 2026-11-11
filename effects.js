@@ -70,5 +70,5 @@
     }
   }
 
-  root.Effects = { playFx, countUp, buzz, chime };
+  root.Effects = { playFx, countUp, buzz, chime, SOUND_KEY };
 })(window);

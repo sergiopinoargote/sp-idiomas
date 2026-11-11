@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v27";
+const CACHE_NAME = "idiomas-app-v28";
 const APP_ASSETS = [
   "./",
   "./index.html",

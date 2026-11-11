@@ -126,6 +126,9 @@ una lección hecha sin conexión cuenta para la racha del día en que se sincron
 **Acceso.** Diálogo con campo de correo; Supabase envía un enlace mágico. La cabecera muestra
 «Guardar mi progreso» sin sesión y el nombre con «Salir» con sesión. Cerrar sesión borra el
 estado de juego local y la cola, pero no el progreso por curso del dispositivo.
+El progreso del dispositivo pertenece a la primera cuenta que lo sincroniza: si después entra
+una cuenta distinta, ese progreso local se borra antes de sincronizar para no subírselo a otra
+persona (lo de la cuenta anterior sigue guardado en el servidor).
 
 **Feedback inmediato.**
 

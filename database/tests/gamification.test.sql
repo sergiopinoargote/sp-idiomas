@@ -54,6 +54,28 @@ BEGIN
   END;
   ASSERT (SELECT xp FROM profiles) = 25, 'el XP sigue intacto tras el intento de escritura directa';
 
+  -- Tampoco puede insertar ni borrar progreso o perfiles a mano.
+  BEGIN
+    INSERT INTO learner_progress (user_id, lesson_id, completed_at)
+    VALUES ('00000000-0000-4000-8000-000000000001', 'course-it-es-a1-saludos-saludos-3', now());
+    ASSERT false, 'un INSERT directo en learner_progress debe fallar';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    DELETE FROM learner_progress;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    ASSERT affected = 0, 'un DELETE directo no debe borrar filas';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    INSERT INTO profiles (user_id, xp) VALUES ('00000000-0000-4000-8000-000000000002', 9999);
+    ASSERT false, 'un INSERT directo en profiles debe fallar';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
   -- Solo ve su propio perfil y su propio progreso.
   ASSERT (SELECT count(*) FROM profiles) = 1, 'RLS: solo el perfil propio';
   ASSERT (SELECT count(*) FROM learner_progress) = 2, 'RLS: solo el progreso propio';
@@ -102,6 +124,16 @@ WHERE user_id = '00000000-0000-4000-8000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
   ASSERT (SELECT streak FROM touch_streak()) = 7, 'fecha futura (cambio de zona): la racha se conserva';
+END $$;
+
+RESET ROLE;
+UPDATE profiles SET streak_current = 7, last_active_date = (now() AT TIME ZONE 'UTC')::date + 400
+WHERE user_id = '00000000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+  ASSERT (SELECT streak FROM touch_streak()) = 7, 'fecha muy adelantada: la racha se conserva';
+  ASSERT (SELECT last_active_date FROM profiles) = (now() AT TIME ZONE 'UTC')::date,
+    'fecha muy adelantada: se corrige a hoy para no congelar la racha';
 END $$;
 
 -- Sin sesión no se puede ejecutar nada.

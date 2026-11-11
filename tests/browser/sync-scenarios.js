@@ -172,5 +172,36 @@ async function runSyncScenarios() {
   results.salirSinConexionLimpiaElDispositivo = storedGame().xp === 0 &&
     storedGame().syncedUserId === null && accountButton.textContent === "Guardar mi progreso";
 
+  // Dispositivo compartido: una segunda cuenta no recibe las lecciones de la primera.
+  server.offline = false;
+  const firstAccountLessons = server.done.size;
+  server.user = { id: "u-2", email: "luis@example.com" };
+  server.done = new Set();
+  server.xp = 0;
+  server.streak = 0;
+  server.last = null;
+  await syncNow();
+  results.otraCuentaNoHeredaElProgreso = firstAccountLessons > 0 && server.done.size === 0 &&
+    progress.completedLessons.length === 0 && storedGame().xp === 0;
+
+  // Las lecciones bloqueadas se pueden enfocar y explican por qué lo están.
+  openCourse("it");
+  const locked = document.querySelector(".lesson-card.lesson-locked");
+  locked.focus();
+  locked.click();
+  results.leccionBloqueadaEsEnfocableYNoSeAbre = document.activeElement === locked && !locked.disabled &&
+    locked.getAttribute("aria-disabled") === "true" && locked.getAttribute("aria-label").includes("bloqueada") &&
+    screens.lesson.hidden;
+
+  // Otra pestaña guarda progreso y XP: esta lo refleja sin recargar.
+  const firstLessonId = availableLessons[0].lesson.id;
+  localStorage.setItem(storageKey, JSON.stringify({ completedLessons: [firstLessonId], reviewIds: [] }));
+  window.dispatchEvent(new StorageEvent("storage", { key: storageKey }));
+  localStorage.setItem("idiomas-sp-game-v1", JSON.stringify({ ...storedGame(), xp: 15, streak: 1, lastActiveDate: today }));
+  window.dispatchEvent(new StorageEvent("storage", { key: "idiomas-sp-game-v1" }));
+  results.otraPestanaActualizaEsta = progress.completedLessons.includes(firstLessonId) &&
+    document.getElementById("hudXp").textContent.includes("15") &&
+    document.querySelectorAll(".lesson-card.lesson-done").length === 1;
+
   return results;
 }

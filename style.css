@@ -1648,6 +1648,27 @@ input:focus-visible {
   animation: pop 0.3s ease;
 }
 
+.unit-chip-done {
+  position: relative;
+}
+
+.unit-chip-done::after {
+  content: "✓";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #258000;
+  border-radius: 50%;
+  background: #fff;
+  color: #206b00;
+  font-size: 10px;
+  line-height: 1;
+}
+
 .lesson-card.lesson-locked {
   background: #f7f7f8;
   color: #6b6f76;

@@ -28,7 +28,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   INSERT INTO profiles (user_id) VALUES (NEW.id) ON CONFLICT (user_id) DO NOTHING;
   RETURN NEW;
@@ -96,7 +96,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.complete_lesson(p_lesson_id text, p_mistakes int DEFAULT 0)
 RETURNS TABLE (total_xp int, xp_gained int, streak int)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_today date;
@@ -135,7 +135,8 @@ BEGIN
     xp = p.xp + v_gain,
     streak_current = v_streak,
     streak_longest = greatest(p.streak_longest, v_streak),
-    last_active_date = greatest(p.last_active_date, v_today)
+    -- Un día de adelanto (cambio de zona horaria) se respeta; una fecha más lejana se corrige a hoy.
+    last_active_date = CASE WHEN p.last_active_date = v_today + 1 THEN p.last_active_date ELSE v_today END
   WHERE p.user_id = v_uid
   RETURNING p.xp, v_gain, p.streak_current;
 END $$;
@@ -144,7 +145,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.touch_streak()
 RETURNS TABLE (streak int)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_today date;
@@ -167,7 +168,8 @@ BEGIN
   UPDATE profiles p SET
     streak_current = v_streak,
     streak_longest = greatest(p.streak_longest, v_streak),
-    last_active_date = greatest(p.last_active_date, v_today)
+    -- Un día de adelanto (cambio de zona horaria) se respeta; una fecha más lejana se corrige a hoy.
+    last_active_date = CASE WHEN p.last_active_date = v_today + 1 THEN p.last_active_date ELSE v_today END
   WHERE p.user_id = v_uid
   RETURNING p.streak_current;
 END $$;
@@ -177,7 +179,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.update_profile(p_display_name text DEFAULT NULL, p_tz text DEFAULT NULL)
 RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_name text := btrim(p_display_name);

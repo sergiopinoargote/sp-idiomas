@@ -95,3 +95,9 @@ test("solo se reenvían las lecciones locales que el servidor no tiene", () => {
   assert.deepEqual(Api.missingCompletions(local, ["a", "b", "c"]), []);
   assert.deepEqual(Api.missingCompletions([], ["a"]), []);
 });
+
+test("el progreso del dispositivo solo se sube a la cuenta que lo generó", () => {
+  assert.equal(Api.deviceProgressAction(null, "u-1"), "adopt");     // invitado que crea su cuenta
+  assert.equal(Api.deviceProgressAction("u-1", "u-1"), "keep");     // la misma persona vuelve a entrar
+  assert.equal(Api.deviceProgressAction("u-1", "u-2"), "replace");  // otra cuenta en el mismo dispositivo
+});

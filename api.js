@@ -54,6 +54,13 @@
     return localItems.filter((item) => !remote.has(item.id));
   }
 
+  // Qué hacer con el progreso guardado en el dispositivo cuando entra una cuenta:
+  // "adopt" (era de un invitado), "keep" (es de esta cuenta) o "replace" (era de otra cuenta).
+  function deviceProgressAction(ownerId, userId) {
+    if (!ownerId) return "adopt";
+    return ownerId === userId ? "keep" : "replace";
+  }
+
   // Cola persistente de lecciones por enviar. `send` debe rechazar con un Error cuyo
   // mensaje sea un código de errorCode.
   function createSyncQueue({ send, load, save }) {
@@ -232,7 +239,7 @@
   }
 
   return {
-    remoteLessonId, errorCode, userMessage, isValidEmail, isValidDisplayName, missingCompletions, createSyncQueue,
+    remoteLessonId, errorCode, userMessage, isValidEmail, isValidDisplayName, missingCompletions, deviceProgressAction, createSyncQueue,
     isEnabled, getUser, onAuthChange, signIn, signOut, completeLesson, touchStreak, fetchProfile,
     fetchCompletedLessons, updateProfile
   };

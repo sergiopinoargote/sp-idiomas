@@ -38,7 +38,7 @@ test("desbloqueo", () => {
 });
 
 test("estado corrupto vuelve a valores por defecto", () => {
-  const empty = { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false };
+  const empty = { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false, syncedTz: null };
   for (const raw of [null, "x", [], { xp: -5, streak: "9", pending: "no" }, { xp: NaN }]) {
     assert.deepEqual(G.sanitizeState(raw), empty);
   }
@@ -49,7 +49,7 @@ test("estado corrupto vuelve a valores por defecto", () => {
     }),
     {
       xp: 30, streak: 2, lastActiveDate: "2026-11-10", pending: [{ id: "a", mistakes: 1 }],
-      syncedUserId: null, pendingTouch: false
+      syncedUserId: null, pendingTouch: false, syncedTz: null
     }
   );
 });
@@ -74,4 +74,19 @@ test("la actividad pendiente de enviar sobrevive al guardado y solo acepta boole
   assert.equal(G.sanitizeState({ xp: 1, streak: 1, pendingTouch: "sí" }).pendingTouch, false);
   const next = G.applyActivity(G.sanitizeState({ xp: 1, streak: 1, pendingTouch: true }), "2026-11-11");
   assert.equal(next.pendingTouch, true);
+});
+
+test("la zona horaria enviada se recuerda y solo acepta texto", () => {
+  assert.equal(G.sanitizeState({ xp: 1, streak: 1, syncedTz: "America/Guayaquil" }).syncedTz, "America/Guayaquil");
+  assert.equal(G.sanitizeState({ xp: 1, streak: 1, syncedTz: 5 }).syncedTz, null);
+  assert.equal(G.sanitizeState(null).syncedTz, null);
+});
+
+test("una fecha de actividad muy adelantada no congela la racha para siempre", () => {
+  // Reloj adelantado un año por error: la racha se conserva hoy, pero la fecha vuelve a hoy.
+  const state = G.applyActivity(G.sanitizeState({ xp: 0, streak: 6, lastActiveDate: "2027-11-11" }), "2026-11-11");
+  assert.deepEqual([state.streak, state.lastActiveDate], [6, "2026-11-11"]);
+  // Un solo día de adelanto (cambio de zona horaria) se respeta tal cual.
+  const near = G.applyActivity(G.sanitizeState({ xp: 0, streak: 6, lastActiveDate: "2026-11-12" }), "2026-11-11");
+  assert.deepEqual([near.streak, near.lastActiveDate], [6, "2026-11-12"]);
 });

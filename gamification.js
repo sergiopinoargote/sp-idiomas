@@ -60,7 +60,7 @@
   }
 
   function emptyState() {
-    return { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false };
+    return { xp: 0, streak: 0, lastActiveDate: null, pending: [], syncedUserId: null, pendingTouch: false, syncedTz: null };
   }
 
   function wholeNumber(value) {
@@ -85,12 +85,15 @@
       lastActiveDate: hasDate ? raw.lastActiveDate : null,
       pending,
       syncedUserId: typeof raw.syncedUserId === "string" ? raw.syncedUserId : null,
-      pendingTouch: raw.pendingTouch === true
+      pendingTouch: raw.pendingTouch === true,
+      syncedTz: typeof raw.syncedTz === "string" ? raw.syncedTz : null
     };
   }
 
   function applyActivity(state, today) {
-    const lastActiveDate = state.lastActiveDate && state.lastActiveDate > today ? state.lastActiveDate : today;
+    // Un día de adelanto es un cambio de zona horaria y se respeta; más que eso es un reloj mal puesto.
+    const isOneDayAhead = Boolean(state.lastActiveDate) && daysBetween(today, state.lastActiveDate) === 1;
+    const lastActiveDate = isOneDayAhead ? state.lastActiveDate : today;
     return { ...state, pending: [...state.pending], streak: nextStreak(state, today), lastActiveDate };
   }
 
