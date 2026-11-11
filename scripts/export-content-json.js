@@ -131,7 +131,7 @@ for (const [courseKey, curriculum] of Object.entries(coursesByLanguage)) {
     id: levelId,
     course_id: courseId,
     code: levelCode,
-    orden: Number(levelCode.slice(1)),
+    orden: ["A1", "A2", "B1", "B2", "C1", "C2"].indexOf(levelCode) + 1,
     metadata: {
       audience: curriculum.metadata.audience ?? "",
       estimated_minutes: curriculum.metadata.estimatedMinutes ?? null,

@@ -35,13 +35,35 @@ los arreglos del JSON respetando las dependencias:
 Los campos JSON se conservan como `jsonb`; `answer` no se aplana para que las
 opciones y las respuestas de cada tipo de actividad mantengan su estructura.
 
-## Supabase y progreso
+## Cuentas, XP y racha en Supabase
 
-El esquema es portable y no presupone autenticación. Antes de exponer
-`learner_progress` mediante la API de Supabase, vincula `user_id` con
-`auth.users(id)`, activa Row Level Security y crea políticas que permitan a cada
-persona leer y modificar solo sus propias filas. No habilites acceso público a
-datos de progreso.
+Ejecuta en el SQL Editor de Supabase, en este orden:
+
+1. `schema.sql`
+2. Los archivos de `seed/` en orden numérico (`seed-content-01.sql`, `02`, `03`). Cargan
+   cursos, niveles, unidades y lecciones; se pueden repetir sin duplicar filas.
+3. `migrations/001_gamification.sql`
+4. `tests/gamification.test.sql` (opcional, recomendado). Termina con la fila
+   «Todas las pruebas de gamificación pasaron» y hace `ROLLBACK`, así que no deja datos.
+
+Para regenerar los archivos de `seed/` tras cambiar el contenido:
+
+```sh
+node scripts/export-content-json.js
+node scripts/build-seed-sql.js
+```
+
+Qué hace la migración:
+
+- Crea `profiles` (XP, racha, zona horaria, nombre) y lo rellena al registrarse cada persona.
+- Vincula `learner_progress.user_id` con `auth.users(id)`.
+- Activa Row Level Security en todas las tablas. Cada persona solo puede leer su perfil y su
+  progreso; el contenido es de lectura pública; el cliente no puede escribir en ninguna tabla.
+- Toda escritura pasa por tres funciones: `complete_lesson` (XP y racha, una sola vez por
+  lección), `touch_streak` (racha sin XP) y `update_profile` (nombre y zona horaria validados).
+
+La aplicación solo necesita la URL del proyecto y la clave `anon`, que van en `config.js`.
+La clave `service_role` no debe copiarse nunca al repositorio ni al navegador.
 
 El exportador no conecta con servicios externos y no sube ni sincroniza datos de
 estudiantes.
