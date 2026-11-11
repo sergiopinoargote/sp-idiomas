@@ -92,7 +92,8 @@ let legacyStorageKey = "idiomas-sp-progress-v2";
 const screens = {
   home: document.getElementById("homeScreen"),
   course: document.getElementById("courseScreen"),
-  lesson: document.getElementById("lessonScreen")
+  lesson: document.getElementById("lessonScreen"),
+  complete: document.getElementById("completeScreen")
 };
 const languageGrid = document.getElementById("languageGrid");
 const lessonList = document.getElementById("lessonList");
@@ -130,6 +131,12 @@ let selectedAssessmentAnswer = null;
 let currentAssessmentId = "";
 let currentAssessmentTitle = "";
 let currentAssessmentKind = "";
+const GAME_STORAGE_KEY = "idiomas-sp-game-v1";
+const comboCount = document.getElementById("comboCount");
+let game = Gamification.sanitizeState(null);
+let lessonMistakes = 0;
+let combo = 0;
+let isFinishing = false;
 
 function getStep(key) {
   const [lessonId, rawIndex] = key.split(":");
@@ -297,6 +304,7 @@ function renderCourse() {
   document.getElementById("startDiagnostic").textContent =
     `Hacer diagnóstico ${curriculum.metadata.level}`;
   lessonList.replaceChildren();
+  let nextLessonMarked = false;
 
   curriculum.roadmap.forEach((roadmapUnit, unitIndex) => {
     const unit = curriculum.units.find((item) => item.id === roadmapUnit.id);
@@ -323,12 +331,19 @@ function renderCourse() {
     if (unit) {
       unit.lessons.forEach((lesson) => {
         const completed = progress.completedLessons.includes(lesson.id);
+        const unlocked = isLessonUnlocked(lesson.id);
+        const isNext = unlocked && !completed && !nextLessonMarked;
+        if (isNext) nextLessonMarked = true;
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "lesson-card";
+        button.className = `lesson-card${unlocked ? "" : " lesson-locked"}${isNext ? " lesson-next" : ""}`;
+        button.disabled = !unlocked;
+        if (!unlocked) {
+          button.setAttribute("aria-label", `${lesson.title}, bloqueada: completa la lección anterior`);
+        }
         const marker = document.createElement("span");
         marker.className = "lesson-number";
-        marker.textContent = completed ? "✓" : "›";
+        marker.textContent = completed ? "✓" : unlocked ? "›" : "🔒";
         const lessonCopy = document.createElement("span");
         lessonCopy.className = "lesson-copy";
         const lessonTitle = document.createElement("strong");
@@ -768,7 +783,9 @@ function openCourse(languageId, level = "A1") {
 function startLesson(lessonId) {
   const lesson = lessonById.get(lessonId);
   if (!lesson) return;
+  if (!isLessonUnlocked(lessonId)) return;
   isReviewSession = false;
+  resetLessonSession();
   activeSteps = lesson.steps.map((step, index) => ({
     lesson,
     step,
@@ -784,6 +801,7 @@ function startLesson(lessonId) {
 
 function startReview() {
   isReviewSession = true;
+  resetLessonSession();
   activeSteps = progress.reviewIds.map(getStep).filter(Boolean);
   if (!activeSteps.length) {
     renderCourse();
@@ -1120,6 +1138,7 @@ function verifyAnswer() {
   if (current.step.type === "dialogue") {
     if (selectedAnswer !== "correct") {
       addToReview(current.key);
+      registerMistake();
       feedbackText.textContent = "Esa respuesta no encaja en esta situación. Prueba otra opción.";
       feedbackText.className = "feedback incorrect";
       selectedAnswer = null;
@@ -1136,6 +1155,7 @@ function verifyAnswer() {
     const accepted = current.step.acceptedAnswers || [expected];
     if (!accepted.some((answer) => normalizeAnswer(answer) === normalizeAnswer(selectedAnswer))) {
       addToReview(current.key);
+      registerMistake();
       feedbackText.textContent = current.step.feedback || "Casi. Revisa la frase e inténtalo otra vez.";
       feedbackText.className = "feedback incorrect";
       selectedAnswer = null;
@@ -1152,6 +1172,7 @@ function verifyAnswer() {
   }
 
   feedbackText.className = "feedback correct";
+  registerHit();
   clearReview(current.key);
   optionsContainer.querySelectorAll("button").forEach((button) => {
     button.disabled = true;
@@ -1166,6 +1187,34 @@ function verifyAnswer() {
     ? (dialogueTurnIndex === current.step.turns.length - 1 ? "Terminar diálogo" : "Siguiente")
     : (currentStepIndex === activeSteps.length - 1 ? "Terminar lección" : "Continuar");
   continueBtn.focus();
+}
+
+function resetLessonSession() {
+  lessonMistakes = 0;
+  combo = 0;
+  isFinishing = false;
+  renderCombo();
+}
+
+function renderCombo() {
+  comboCount.hidden = combo < 2;
+  comboCount.textContent = combo >= 2 ? `🔥 ×${combo}` : "";
+}
+
+function registerMistake() {
+  lessonMistakes += 1;
+  combo = 0;
+  renderCombo();
+  Effects.playFx(answerArea, "fx-shake");
+  Effects.buzz();
+}
+
+function registerHit() {
+  combo += 1;
+  renderCombo();
+  optionsContainer.querySelector('.option-btn[aria-pressed="true"]')?.classList.add("is-correct");
+  Effects.playFx(feedbackText, "fx-pop");
+  Effects.chime();
 }
 
 function normalizeAnswer(value) {
@@ -1219,15 +1268,109 @@ function continueLesson() {
     return;
   }
 
-  if (!isReviewSession) {
-    const lessonId = current.lesson.id;
-    if (!progress.completedLessons.includes(lessonId)) {
-      progress.completedLessons.push(lessonId);
-      saveProgress();
-    }
+  if (isReviewSession) finishReview();
+  else finishLesson(current.lesson);
+}
+
+function todayKey() {
+  return Gamification.localDateKey(new Date());
+}
+
+function loadGame() {
+  try {
+    return Gamification.sanitizeState(JSON.parse(localStorage.getItem(GAME_STORAGE_KEY) || "null"));
+  } catch (error) {
+    console.error("No se pudo leer el estado de juego guardado:", error);
+    return Gamification.sanitizeState(null);
   }
+}
+
+function saveGame() {
+  try {
+    localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify(game));
+    return true;
+  } catch (error) {
+    console.error("No se pudo guardar el estado de juego:", error);
+    return false;
+  }
+}
+
+function renderHud() {
+  const streak = Gamification.displayStreak(game, todayKey());
+  const { level } = Gamification.levelProgress(game.xp);
+  const hudStreak = document.getElementById("hudStreak");
+  const hudXp = document.getElementById("hudXp");
+  const hudLevel = document.getElementById("hudLevel");
+  hudStreak.textContent = `🔥 ${streak}`;
+  hudStreak.setAttribute("aria-label", `Racha: ${streak} ${streak === 1 ? "día" : "días"}`);
+  hudStreak.classList.toggle("hud-streak-active", game.lastActiveDate === todayKey());
+  hudXp.textContent = `⭐ ${game.xp}`;
+  hudXp.setAttribute("aria-label", `${game.xp} puntos de experiencia`);
+  hudLevel.textContent = `Nv. ${level}`;
+  hudLevel.setAttribute("aria-label", `Nivel ${level}`);
+}
+
+function showCompletion({ xpGained, totalXp, streak }) {
+  const before = Gamification.levelProgress(totalXp - xpGained);
+  const after = Gamification.levelProgress(totalXp);
+  const leveledUp = after.level > before.level;
+  const levelBar = document.getElementById("completeLevelBar");
+  const levelFill = document.getElementById("completeLevelFill");
+  document.getElementById("completeXpNote").textContent = xpGained === 0
+    ? "Ya habías completado esta lección: no suma XP, pero tu racha cuenta."
+    : xpGained > 10 ? "Sin errores: incluye 5 XP de bono." : "Termínala sin errores para ganar 5 XP más.";
+  document.getElementById("completeStreak").textContent = `${streak} ${streak === 1 ? "día" : "días"}`;
+  document.getElementById("completeLevelText").textContent = leveledUp
+    ? `¡Subiste al nivel ${after.level}!`
+    : `Nivel ${after.level} · ${after.current} de ${after.needed} XP para el nivel ${after.level + 1}`;
+  levelBar.setAttribute("aria-valuenow", String(after.percent));
+  levelFill.style.width = `${leveledUp ? 0 : before.percent}%`;
+  showScreen("complete");
+  Effects.countUp(document.getElementById("completeXp"), 0, xpGained);
+  requestAnimationFrame(() => {
+    levelFill.style.width = `${after.percent}%`;
+  });
+  document.getElementById("completeTitle").focus();
+}
+
+async function finishLesson(lesson) {
+  if (isFinishing) return;
+  isFinishing = true;
+  // Se relee lo guardado por si otra pestaña completó la misma lección.
+  progress = loadProgress();
+  game = loadGame();
+  const firstTime = !progress.completedLessons.includes(lesson.id);
+  if (firstTime) {
+    progress.completedLessons.push(lesson.id);
+    saveProgress();
+  }
+  const result = Gamification.applyCompletion(game, {
+    firstTime,
+    mistakes: lessonMistakes,
+    today: todayKey()
+  });
+  game = result.state;
+  saveGame();
+  renderHud();
+  showCompletion({ xpGained: result.xpGained, totalXp: game.xp, streak: game.streak });
+}
+
+function finishReview() {
+  if (isFinishing) return;
+  isFinishing = true;
+  game = Gamification.applyActivity(loadGame(), todayKey());
+  saveGame();
+  renderHud();
   showScreen("course");
   renderCourse();
+}
+
+function isLessonUnlocked(lessonId) {
+  const order = availableLessons.map(({ lesson }) => lesson.id);
+  const completedIndexes = progress.completedLessons
+    .map((id) => order.indexOf(id))
+    .filter((index) => index >= 0);
+  return Gamification.isUnlocked(order.indexOf(lessonId), completedIndexes);
 }
 
 function speakTargetLanguage(text) {
@@ -1321,9 +1464,15 @@ document.getElementById("copyMasterPrompt").addEventListener("click", async () =
 document.getElementById("promptLessonSelect").addEventListener("change", updateMasterPrompt);
 checkBtn.addEventListener("click", verifyAnswer);
 continueBtn.addEventListener("click", continueLesson);
+document.getElementById("completeContinue").addEventListener("click", () => {
+  showScreen("course");
+  renderCourse();
+});
 audioBtn.addEventListener("click", playAudio);
 
 setCurriculum("it");
+game = loadGame();
+renderHud();
 renderLanguages();
 showScreen("home");
 

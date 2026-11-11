@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v23";
+const CACHE_NAME = "idiomas-app-v24";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -18,6 +18,8 @@ const APP_ASSETS = [
   "./curriculum-b1.js",
   "./curriculum-b2-c2.js",
   "./learning-resources.js",
+  "./gamification.js",
+  "./effects.js",
   "./script.js",
   "./manifest.json",
   "./logo-sp-idiomas-192.png",
