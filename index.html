@@ -44,10 +44,10 @@
         <div class="welcome course-welcome">
           <p class="eyebrow" id="courseEyebrow">Curso A1 · Italiano</p>
           <h1 id="courseTitle">Italiano desde cero</h1>
-          <p>Avanza por unidades con práctica de conversación, gramática, pronunciación y vocabulario. Tu progreso se guarda por nivel en este dispositivo.</p>
         </div>
+        <details class="fold" id="toolsFold">
+          <summary><h2 id="learningToolsTitle">Práctica y recursos</h2></summary>
         <section class="learning-tools" aria-labelledby="learningToolsTitle">
-          <h2 id="learningToolsTitle">Práctica y recursos</h2>
           <div class="resource-actions">
             <button class="resource-button" id="startDiagnostic" type="button">Hacer diagnóstico</button>
             <button class="resource-button" id="exportFlashcards" type="button">Exportar fichas para Anki</button>
@@ -82,10 +82,13 @@
             </div>
           </details>
         </section>
-        <section class="level-path-section" aria-labelledby="levelPathTitle">
-          <h2 id="levelPathTitle">Tu progresión por niveles</h2>
-          <div class="level-path" id="levelPath"></div>
-        </section>
+        </details>
+        <details class="fold" id="levelFold">
+          <summary><h2 id="levelPathTitle">Tu progresión por niveles</h2></summary>
+          <section class="level-path-section" aria-labelledby="levelPathTitle">
+            <div class="level-path" id="levelPath"></div>
+          </section>
+        </details>
         <div class="course-progress">
           <div class="course-progress-copy">
             <strong>Tu avance</strong>
@@ -95,6 +98,7 @@
             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="courseProgressBar">
             <div class="progress-fill" id="courseProgressFill"></div>
           </div>
+          <nav class="unit-nav" id="unitNav" aria-label="Ir a una unidad"></nav>
         </div>
         <div class="lesson-list" id="lessonList"></div>
         <button class="review-button" id="startReview" type="button">

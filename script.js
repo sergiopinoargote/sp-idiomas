@@ -137,6 +137,7 @@ let game = Gamification.sanitizeState(null);
 let lessonMistakes = 0;
 let combo = 0;
 let isFinishing = false;
+const openUnitsByCourse = new Map();
 let currentUser = null;
 let profileName = "";
 let syncPromise = null;
@@ -335,13 +336,31 @@ function renderCourse() {
   document.getElementById("startDiagnostic").textContent =
     `Hacer diagnóstico ${curriculum.metadata.level}`;
   lessonList.replaceChildren();
-  let nextLessonMarked = false;
+  const unitNav = document.getElementById("unitNav");
+  unitNav.replaceChildren();
+  const nextEntry = availableLessons.find(({ lesson }) => !progress.completedLessons.includes(lesson.id));
+  const currentUnitId = nextEntry ? nextEntry.unit.id : curriculum.units[0]?.id;
+  // Unidades desplegadas: la actual siempre, más las que la persona haya abierto en este curso.
+  if (!openUnitsByCourse.has(curriculumKey)) openUnitsByCourse.set(curriculumKey, new Set());
+  const openUnits = openUnitsByCourse.get(curriculumKey);
+  const chips = document.createElement("div");
+  chips.className = "unit-chips";
+  unitNav.append(chips);
 
   curriculum.roadmap.forEach((roadmapUnit, unitIndex) => {
     const unit = curriculum.units.find((item) => item.id === roadmapUnit.id);
-    const section = document.createElement("section");
-    section.className = `unit-card${unit ? " unit-available" : " unit-upcoming"}`;
-    const heading = document.createElement("div");
+    const doneCount = unit
+      ? unit.lessons.filter((lesson) => progress.completedLessons.includes(lesson.id)).length
+      : 0;
+    const unitDone = Boolean(unit) && doneCount === unit.lessons.length;
+    const isCurrentUnit = Boolean(unit) && unit.id === currentUnitId && !unitDone;
+
+    const section = document.createElement("details");
+    section.className = `unit-card${unit ? " unit-available" : " unit-upcoming"}${unitDone ? " unit-done" : ""}${isCurrentUnit ? " unit-current" : ""}`;
+    section.id = `unit-${unitIndex + 1}`;
+    section.open = Boolean(unit) && (unit.id === currentUnitId || openUnits.has(unit.id));
+
+    const heading = document.createElement("summary");
     heading.className = "unit-heading";
     const number = document.createElement("span");
     number.className = "unit-number";
@@ -353,21 +372,39 @@ function renderCourse() {
     const objective = document.createElement("small");
     objective.textContent = roadmapUnit.canDo;
     copy.append(title, objective);
-    heading.append(number, copy);
+    const meta = document.createElement("span");
+    meta.className = "unit-meta";
+    meta.textContent = unit ? `${unitDone ? "✓ " : ""}${doneCount}/${unit.lessons.length}` : "Pronto";
+    meta.setAttribute("aria-label", unit
+      ? `${doneCount} de ${unit.lessons.length} lecciones completadas`
+      : "Contenido en preparación");
+    heading.append(number, copy, meta);
+    // Solo se recuerda lo que la persona abre o cierra a mano, no lo que se despliega solo.
+    heading.addEventListener("click", () => {
+      if (!unit) return;
+      setTimeout(() => {
+        if (section.open) openUnits.add(unit.id);
+        else openUnits.delete(unit.id);
+      }, 0);
+    });
+
+    const body = document.createElement("div");
+    body.className = "unit-body";
     const syllabus = document.createElement("p");
     syllabus.className = "unit-syllabus";
     syllabus.textContent = `Gramática: ${roadmapUnit.grammar}. Sonidos: ${roadmapUnit.sounds}. Léxico: ${roadmapUnit.vocabulary}. Práctica: ${roadmapUnit.game}.`;
-    section.append(heading, syllabus);
+    section.append(heading, body);
 
     if (unit) {
+      const lessons = document.createElement("div");
+      lessons.className = "unit-lessons";
       unit.lessons.forEach((lesson) => {
         const completed = progress.completedLessons.includes(lesson.id);
         const unlocked = isLessonUnlocked(lesson.id);
-        const isNext = unlocked && !completed && !nextLessonMarked;
-        if (isNext) nextLessonMarked = true;
+        const isNext = nextEntry?.lesson.id === lesson.id;
         const button = document.createElement("button");
         button.type = "button";
-        button.className = `lesson-card${unlocked ? "" : " lesson-locked"}${isNext ? " lesson-next" : ""}`;
+        button.className = `lesson-card${unlocked ? "" : " lesson-locked"}${isNext ? " lesson-next" : ""}${completed ? " lesson-done" : ""}`;
         button.disabled = !unlocked;
         if (!unlocked) {
           button.setAttribute("aria-label", `${lesson.title}, bloqueada: completa la lección anterior`);
@@ -387,17 +424,39 @@ function renderCourse() {
         lessonCopy.append(lessonTitle, details, objective);
         button.append(marker, lessonCopy);
         button.addEventListener("click", () => startLesson(lesson.id));
-        section.append(button);
+        lessons.append(button);
       });
-      section.append(renderUnitResources(unit, unitIndex));
+      body.append(lessons, syllabus, renderUnitResources(unit, unitIndex));
     } else {
       const notice = document.createElement("p");
       notice.className = "unit-coming-soon";
       notice.textContent = "Contenido en preparación";
-      section.append(notice);
+      body.append(syllabus, notice);
     }
     lessonList.append(section);
+
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `unit-chip${unitDone ? " unit-chip-done" : ""}${isCurrentUnit ? " unit-chip-current" : ""}${unit ? "" : " unit-chip-upcoming"}`;
+    chip.textContent = String(unitIndex + 1);
+    chip.title = roadmapUnit.title;
+    chip.setAttribute("aria-label", `Unidad ${unitIndex + 1}: ${roadmapUnit.title}${unitDone ? ", completada" : isCurrentUnit ? ", en curso" : ""}`);
+    if (isCurrentUnit) chip.setAttribute("aria-current", "true");
+    chip.addEventListener("click", () => {
+      section.open = true;
+      if (unit) openUnits.add(unit.id);
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      heading.focus({ preventScroll: true });
+    });
+    chips.append(chip);
   });
+
+  if (nextEntry) {
+    const resume = makeButton("Continuar ›", "unit-resume", () => startLesson(nextEntry.lesson.id));
+    resume.setAttribute("aria-label", `Continuar con la lección: ${nextEntry.lesson.title}`);
+    resume.title = nextEntry.lesson.title;
+    unitNav.append(resume);
+  }
 
   const count = progress.reviewIds.length;
   reviewCount.textContent = count
@@ -496,6 +555,7 @@ function renderUnitResources(unit, unitIndex) {
     updateMasterPrompt();
     const promptPanel = [...document.querySelectorAll(".resource-panel summary")]
       .find((summary) => summary.textContent.includes("Prompt maestro"));
+    document.getElementById("toolsFold").open = true;
     promptPanel.parentElement.open = true;
     promptPanel.scrollIntoView({ behavior: "smooth", block: "center" });
   });
@@ -515,7 +575,12 @@ function renderUnitResources(unit, unitIndex) {
     checklist.append(item);
   });
   projectCard.append(projectTitle, task, evidence, checklist);
-  resources.append(assessmentButton, promptButton, projectCard);
+  const extras = document.createElement("details");
+  extras.className = "unit-extras";
+  const extrasSummary = document.createElement("summary");
+  extrasSummary.textContent = "Tarea de producción y prompt IA";
+  extras.append(extrasSummary, projectCard, promptButton);
+  resources.append(assessmentButton, extras);
   return resources;
 }
 
