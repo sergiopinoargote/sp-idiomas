@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v40";
+const CACHE_NAME = "idiomas-app-v42";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -26,6 +26,9 @@ const APP_ASSETS = [
   "./speech.js",
   "./emoji.js",
   "./ui-i18n.js",
+  "./licencias.html",
+  "./privacidad.html",
+  "./terminos.html",
   "./assets/scenes/saludos.svg",
   "./assets/scenes/datos.svg",
   "./assets/scenes/familia.svg",
