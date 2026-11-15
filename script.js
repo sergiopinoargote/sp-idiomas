@@ -309,6 +309,8 @@ function showScreen(name) {
   Object.entries(screens).forEach(([screenName, element]) => {
     element.hidden = screenName !== name;
   });
+  // La pantalla de inicio es común a todos los cursos; el resto sigue el idioma de apoyo del curso.
+  UiI18n.setLanguage(name === "home" ? "es" : curriculum.metadata.supportLanguage);
   window.scrollTo(0, 0);
 }
 
@@ -1027,7 +1029,10 @@ function renderVocabulary(lesson, step) {
     const picture = document.createElement("span");
     picture.className = "vocabulary-picture";
     picture.setAttribute("aria-hidden", "true");
-    const emoji = WordEmoji.forWord(getTranslation(item), unitId);
+    // El diccionario de ilustraciones está en español: en el curso de español se busca
+    // por la propia palabra, porque su traducción está en inglés.
+    const emojiSource = curriculum.metadata.language === "es" ? targetText : getTranslation(item);
+    const emoji = WordEmoji.forWord(emojiSource, unitId);
     const imagePath = WordEmoji.imagePath(emoji);
     if (imagePath) {
       const image = document.createElement("img");
@@ -1852,9 +1857,13 @@ function speakTargetLanguage(text) {
         ? "Tu dispositivo no tiene una voz para este idioma. Puedes instalarla en los ajustes de voz del sistema."
         : "Las voces aún no están listas. Vuelve a tocar el audio en unos segundos.";
       feedbackText.className = "feedback";
+      voicesNotice = !voices.length;
       return;
     }
-    if (feedbackText.textContent.startsWith("Las voces aún no")) feedbackText.textContent = "";
+    if (voicesNotice) {
+      feedbackText.textContent = "";
+      voicesNotice = false;
+    }
     speech.cancel();
     Speech.splitForSpeech(targetText).forEach((chunk) => {
       const utterance = new SpeechSynthesisUtterance(chunk);
@@ -1881,14 +1890,19 @@ function speakTargetLanguage(text) {
   } else {
     feedbackText.textContent = "Cargando voces…";
     feedbackText.className = "feedback";
+    voicesNotice = true;
     loadSpeechVoices().then((loaded) => {
-      if (feedbackText.textContent === "Cargando voces…") feedbackText.textContent = "";
+      if (voicesNotice) {
+        feedbackText.textContent = "";
+        voicesNotice = false;
+      }
       speakWith(loaded);
     });
   }
 }
 
 let lastSpoken = { text: "", at: 0, slow: false };
+let voicesNotice = false;
 let speechVoicesPromise = null;
 
 // La lista de voces llega tarde en Chrome, Safari y el navegador de la app.
