@@ -102,5 +102,20 @@
     return chunks;
   }
 
-  return { scoreVoice, chooseVoice, cleanSpeechText, splitForSpeech };
+  // Chrome y el navegador de la app cargan las voces varios segundos tarde y no
+  // siempre emiten "voiceschanged": se consulta la lista hasta que llega.
+  function waitForVoices(synth, { timeout = 8000, interval = 150 } = {}) {
+    return new Promise((resolve) => {
+      const started = Date.now();
+      const check = () => {
+        const voices = synth.getVoices();
+        if (voices.length) return resolve(voices);
+        if (Date.now() - started >= timeout) return resolve([]);
+        setTimeout(check, interval);
+      };
+      check();
+    });
+  }
+
+  return { scoreVoice, chooseVoice, cleanSpeechText, splitForSpeech, waitForVoices };
 });

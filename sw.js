@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v30";
+const CACHE_NAME = "idiomas-app-v32";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -32,7 +32,10 @@ const APP_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_ASSETS))
+    // "reload" salta la caché HTTP del navegador para no guardar archivos viejos.
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_ASSETS.map((asset) => new Request(asset, { cache: "reload" })))
+    )
   );
   self.skipWaiting();
 });
@@ -56,30 +59,23 @@ self.addEventListener("fetch", (event) => {
 
   if (request.method !== "GET" || requestUrl.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
-    event.respondWith(
-      caches.match(request).then((cachedPage) =>
-        cachedPage || caches.match("./index.html").then((appShell) => appShell || fetch(request))
-      )
-    );
-    return;
-  }
-
-  // config.js se pide primero a la red: así un cambio de clave llega sin esperar a otra versión de caché.
-  if (requestUrl.pathname.endsWith("/config.js")) {
-    event.respondWith(
-      fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      }).catch(() => caches.match(request))
-    );
-    return;
-  }
+  // Primero la red, para que cada cambio llegue al recargar; la caché solo cubre el modo sin conexión.
+  // "no-cache" pregunta al servidor si el archivo cambió; si no, responde 304 sin descargarlo.
+  const networkRequest = request.mode === "navigate"
+    ? new Request(request.url, { cache: "no-cache", credentials: "same-origin" })
+    : new Request(request, { cache: "no-cache" });
 
   event.respondWith(
-    caches.match(request).then((cachedAsset) => cachedAsset || fetch(request))
+    fetch(networkRequest).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    }).catch(() =>
+      caches.match(request).then((cached) =>
+        cached || (request.mode === "navigate" ? caches.match("./index.html") : undefined)
+      ).then((fallback) => fallback || Response.error())
+    )
   );
 });

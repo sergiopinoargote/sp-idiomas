@@ -48,3 +48,15 @@ test("trocea textos largos por oraciones", () => {
   assert.ok(chunks.every((c) => c.length <= 60));
   assert.deepEqual(S.splitForSpeech("Ciao!"), ["Ciao!"]);
 });
+
+test("espera a que lleguen las voces aunque no haya evento voiceschanged", async () => {
+  let calls = 0;
+  const synth = { getVoices: () => (++calls < 4 ? [] : [{ name: "Alice", lang: "it-IT" }]) };
+  const voices = await S.waitForVoices(synth, { timeout: 2000, interval: 10 });
+  assert.equal(voices.length, 1);
+});
+
+test("si nunca llegan voces, termina con lista vacía", async () => {
+  const synth = { getVoices: () => [] };
+  assert.deepEqual(await S.waitForVoices(synth, { timeout: 50, interval: 10 }), []);
+});

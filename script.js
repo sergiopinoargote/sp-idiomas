@@ -1808,14 +1808,23 @@ function speakTargetLanguage(text) {
 
   const speakWith = (voices) => {
     const preferredVoice = Speech.chooseVoice(voices, language);
+    // Sin voz del idioma, el navegador leería con su voz inglesa por defecto.
+    if (!preferredVoice) {
+      feedbackText.textContent = voices.length
+        ? "Tu dispositivo no tiene una voz para este idioma. Puedes instalarla en los ajustes de voz del sistema."
+        : "Las voces aún no están listas. Vuelve a tocar el audio en unos segundos.";
+      feedbackText.className = "feedback";
+      return;
+    }
+    if (feedbackText.textContent.startsWith("Las voces aún no")) feedbackText.textContent = "";
     speech.cancel();
     Speech.splitForSpeech(targetText).forEach((chunk) => {
       const utterance = new SpeechSynthesisUtterance(chunk);
-      utterance.lang = preferredVoice?.lang || language;
+      utterance.lang = preferredVoice.lang || language;
       utterance.rate = slow ? 0.6 : 0.9;
       utterance.pitch = 1;
       utterance.volume = 1;
-      if (preferredVoice) utterance.voice = preferredVoice;
+      utterance.voice = preferredVoice;
       utterance.onerror = (event) => {
         if (event.error === "canceled" || event.error === "interrupted") return;
         feedbackText.textContent = "No se pudo reproducir el audio. Comprueba las voces y el sonido de tu dispositivo.";
@@ -1829,27 +1838,28 @@ function speakTargetLanguage(text) {
 
   // iOS solo permite hablar dentro del mismo toque: si ya hay voces, sin esperar.
   const voices = speech.getVoices();
-  if (voices.length) speakWith(voices);
-  else loadSpeechVoices().then(speakWith);
+  if (voices.length) {
+    speakWith(voices);
+  } else {
+    feedbackText.textContent = "Cargando voces…";
+    feedbackText.className = "feedback";
+    loadSpeechVoices().then((loaded) => {
+      if (feedbackText.textContent === "Cargando voces…") feedbackText.textContent = "";
+      speakWith(loaded);
+    });
+  }
 }
 
 let lastSpoken = { text: "", at: 0, slow: false };
 let speechVoicesPromise = null;
 
-// La lista de voces llega tarde en Chrome y Safari: se espera a "voiceschanged".
+// La lista de voces llega tarde en Chrome, Safari y el navegador de la app.
 function loadSpeechVoices() {
   const speech = window.speechSynthesis;
   const current = speech.getVoices();
   if (current.length) return Promise.resolve(current);
   if (!speechVoicesPromise) {
-    speechVoicesPromise = new Promise((resolve) => {
-      const finish = () => {
-        speech.removeEventListener?.("voiceschanged", finish);
-        resolve(speech.getVoices());
-      };
-      speech.addEventListener?.("voiceschanged", finish);
-      setTimeout(finish, 1200);
-    }).then((voices) => {
+    speechVoicesPromise = Speech.waitForVoices(speech).then((voices) => {
       if (!voices.length) speechVoicesPromise = null;
       return voices;
     });
