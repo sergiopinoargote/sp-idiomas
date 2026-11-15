@@ -405,6 +405,19 @@ function renderCourse() {
     syllabus.textContent = `Gramática: ${roadmapUnit.grammar}. Sonidos: ${roadmapUnit.sounds}. Léxico: ${roadmapUnit.vocabulary}. Práctica: ${roadmapUnit.game}.`;
     section.append(heading, body);
 
+    const scene = WordEmoji.sceneFor(unit?.id ?? roadmapUnit.id);
+    if (scene) {
+      const picture = document.createElement("img");
+      picture.className = "unit-scene";
+      picture.src = scene.src;
+      picture.alt = scene.alt;
+      picture.width = 380;
+      picture.height = 220;
+      picture.loading = "lazy";
+      picture.decoding = "async";
+      body.append(picture);
+    }
+
     if (unit) {
       const lessons = document.createElement("div");
       lessons.className = "unit-lessons";
@@ -1010,7 +1023,32 @@ function renderVocabulary(lesson, step) {
     pronunciation.textContent = pronunciationText ? `Pronunciación: ${pronunciationText}` : "";
     const translation = document.createElement("span");
     translation.textContent = getTranslation(item);
-    top.append(italian, speak);
+    const unitId = availableLessons.find((entry) => entry.lesson.id === lesson.id)?.unit.id;
+    const picture = document.createElement("span");
+    picture.className = "vocabulary-picture";
+    picture.setAttribute("aria-hidden", "true");
+    const emoji = WordEmoji.forWord(getTranslation(item), unitId);
+    const imagePath = WordEmoji.imagePath(emoji);
+    if (imagePath) {
+      const image = document.createElement("img");
+      image.src = imagePath;
+      image.alt = "";
+      image.width = 64;
+      image.height = 64;
+      image.loading = "lazy";
+      image.decoding = "async";
+      // Si la imagen no carga (por ejemplo, sin conexión), queda el emoji del sistema.
+      image.addEventListener("error", () => { picture.textContent = emoji; }, { once: true });
+      picture.append(image);
+    } else {
+      picture.textContent = emoji;
+    }
+    speak.addEventListener("click", () => {
+      picture.classList.remove("is-bouncing");
+      void picture.offsetWidth;
+      picture.classList.add("is-bouncing");
+    });
+    top.append(picture, italian, speak);
     card.append(top);
     if (pronunciationText) card.append(pronunciation);
     card.append(translation);

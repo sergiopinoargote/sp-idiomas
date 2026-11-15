@@ -14,7 +14,7 @@
   --paper-white: #ffffff;
   --polar: #f7f7f7;
   --charcoal: #4b4b4b;
-  --pencil-gray: #737373;     /* #777 ajustado lo justo para pasar AA */
+  --pencil-gray: #636363;     /* gris legible sobre blanco y sobre el fondo amarillo */
   --faded-gray: #afafaf;
   --line: #e5e5e5;
   --cardinal: #d12f2f;
@@ -1832,4 +1832,250 @@ input:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* ---- Lienzo amarillo y botones de colores: alegre, pero con superficies blancas para leer ---- */
+
+:root {
+  --canvas: #ffe066;
+  --canvas-deep: #ffd43b;
+  --grape: #a560e8;
+  --grape-dark: #8a46cc;
+  --coral: #ff5c5c;
+  --coral-dark: #e04444;
+  --tangerine: #ff9600;
+  --tangerine-dark: #e08600;
+  --rose: #f0569b;
+  --rose-dark: #d43f83;
+}
+
+body,
+.app-container,
+.course-progress {
+  background: var(--canvas);
+}
+
+.course-progress {
+  border-bottom-color: var(--canvas-deep);
+}
+
+.progress-bar,
+.hud-pill {
+  background: var(--paper-white);
+}
+
+.hud-streak-active {
+  background: #fff1dc;
+}
+
+.hud-xp {
+  background: var(--storybook-green);
+}
+
+.hud-level {
+  background: var(--blue-wash);
+}
+
+.selected-words {
+  border-bottom-color: var(--canvas-deep);
+}
+
+@media (min-width: 520px) {
+  body {
+    background: var(--canvas-deep);
+  }
+
+  .app-container {
+    border: 0;
+  }
+}
+
+/* Tarjetas de idioma: cada una de un color, con su borde inferior más oscuro. */
+.language-card.available {
+  --card: var(--spark-blue);
+  --card-dark: var(--spark-blue-dark);
+  border: 0;
+  border-bottom: 5px solid var(--card-dark);
+  background: var(--card);
+  color: var(--paper-white);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.language-card.available:nth-child(6n + 2) { --card: var(--eager-green); --card-dark: var(--eager-green-dark); }
+.language-card.available:nth-child(6n + 3) { --card: var(--grape); --card-dark: var(--grape-dark); }
+.language-card.available:nth-child(6n + 4) { --card: var(--coral); --card-dark: var(--coral-dark); }
+.language-card.available:nth-child(6n + 5) { --card: var(--tangerine); --card-dark: var(--tangerine-dark); }
+.language-card.available:nth-child(6n) { --card: var(--rose); --card-dark: var(--rose-dark); }
+
+.language-card.available:hover {
+  border-color: var(--card-dark);
+  background: var(--card);
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+
+.language-card.available:active {
+  border-bottom-width: 1px;
+  transform: translateY(4px);
+}
+
+.language-card.available .language-name {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.language-card.available .language-status {
+  color: var(--paper-white);
+  font-weight: 800;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+
+.language-flag {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--paper-white);
+  font-size: 22px;
+}
+
+.language-card {
+  grid-template-columns: 40px 1fr;
+}
+
+/* Botones secundarios en azul, y los chips de la cabecera con borde de color. */
+.resource-button,
+.secondary-button {
+  border: 0;
+  border-bottom: 4px solid var(--spark-blue-dark);
+  background: var(--spark-blue);
+  color: var(--paper-white);
+}
+
+.resource-button:hover,
+.secondary-button:hover {
+  background: var(--spark-blue);
+  filter: brightness(1.06);
+}
+
+.chip-button {
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+}
+
+.account-button {
+  border-color: var(--grape-dark);
+  background: var(--grape);
+  color: var(--paper-white);
+}
+
+.account-button:hover {
+  border-color: var(--grape-dark);
+  background: var(--grape);
+  filter: brightness(1.06);
+}
+
+/* Unidades: el número de cada una en un color distinto. */
+.unit-card .unit-number {
+  background: var(--spark-blue);
+  color: var(--paper-white);
+}
+
+.unit-card:nth-child(6n + 2) .unit-number { background: var(--grape); }
+.unit-card:nth-child(6n + 3) .unit-number { background: var(--coral); }
+.unit-card:nth-child(6n + 4) .unit-number { background: var(--tangerine); }
+.unit-card:nth-child(6n + 5) .unit-number { background: var(--rose); }
+.unit-card:nth-child(6n) .unit-number { background: var(--eager-green); }
+
+.unit-done .unit-number {
+  background: var(--eager-green);
+}
+
+.vocabulary-audio {
+  background: var(--spark-blue);
+  border-bottom: 3px solid var(--spark-blue-dark);
+}
+
+.review-button:not(:disabled) {
+  border-color: var(--tangerine);
+  background: var(--paper-white);
+}
+
+/* Emoji que ilustra cada palabra del vocabulario. */
+.vocabulary-picture {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--canvas);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.vocabulary-top strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.vocabulary-top {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+/* Ilustración 3D de cada palabra: flota suavemente y salta al escuchar el audio. */
+.vocabulary-picture {
+  width: 72px;
+  height: 72px;
+  flex-basis: 72px;
+  border-radius: 18px;
+  font-size: 40px;
+}
+
+.vocabulary-picture img {
+  width: 60px;
+  height: 60px;
+  display: block;
+  animation: picture-float 3s ease-in-out infinite;
+}
+
+.vocabulary-card:nth-child(2n) .vocabulary-picture img { animation-delay: -1s; }
+.vocabulary-card:nth-child(3n) .vocabulary-picture img { animation-delay: -2s; }
+
+.vocabulary-card {
+  animation: rise-in 0.35s ease backwards;
+}
+
+.vocabulary-card:nth-child(2) { animation-delay: 0.06s; }
+.vocabulary-card:nth-child(3) { animation-delay: 0.12s; }
+.vocabulary-card:nth-child(4) { animation-delay: 0.18s; }
+
+.vocabulary-picture.is-bouncing {
+  animation: picture-bounce 0.6s ease;
+}
+
+@keyframes picture-float {
+  0%, 100% { transform: translateY(2px) rotate(-3deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+
+@keyframes picture-bounce {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.25) rotate(-8deg); }
+  60% { transform: scale(0.95) rotate(6deg); }
+}
+
+/* Escena animada que abre cada unidad. */
+.unit-scene {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+  display: block;
+  border-radius: 14px;
+  background: var(--blue-wash);
 }

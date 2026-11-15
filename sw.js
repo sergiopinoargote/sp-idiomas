@@ -1,4 +1,4 @@
-const CACHE_NAME = "idiomas-app-v32";
+const CACHE_NAME = "idiomas-app-v36";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -24,6 +24,15 @@ const APP_ASSETS = [
   "./gamification.js",
   "./effects.js",
   "./speech.js",
+  "./emoji.js",
+  "./assets/scenes/saludos.svg",
+  "./assets/scenes/datos.svg",
+  "./assets/scenes/familia.svg",
+  "./assets/scenes/trabajo.svg",
+  "./assets/scenes/casa.svg",
+  "./assets/scenes/transporte.svg",
+  "./assets/scenes/compras.svg",
+  "./assets/scenes/historias.svg",
   "./script.js",
   "./manifest.json",
   "./logo-sp-idiomas-192.png",
