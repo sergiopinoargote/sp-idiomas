@@ -1798,43 +1798,66 @@ function speakTargetLanguage(text) {
   const speech = window.speechSynthesis;
   const language = curriculum.metadata.speechLanguage ||
     `${curriculum.metadata.language}-${curriculum.metadata.language.toUpperCase()}`;
-  const targetText = String(text).split(/\s+—\s+/u, 1)[0].trim();
-  const voices = speech.getVoices();
-  const preferredVoice = chooseSpeechVoice(voices, language);
-  const utterance = new SpeechSynthesisUtterance(targetText);
-  utterance.lang = language;
-  utterance.rate = 0.88;
-  utterance.pitch = 1;
-  utterance.volume = 1;
-  if (preferredVoice) utterance.voice = preferredVoice;
-  utterance.onerror = (event) => {
-    if (event.error === "canceled" || event.error === "interrupted") return;
-    feedbackText.textContent = "No se pudo reproducir el audio. Comprueba las voces y el sonido de tu dispositivo.";
-    feedbackText.className = "feedback";
+  const targetText = Speech.cleanSpeechText(text);
+  if (!targetText) return;
+
+  // Tocar dos veces seguidas el mismo audio lo repite despacio.
+  const now = Date.now();
+  const slow = lastSpoken.text === targetText && now - lastSpoken.at < 6000 && !lastSpoken.slow;
+  lastSpoken = { text: targetText, at: now, slow };
+
+  const speakWith = (voices) => {
+    const preferredVoice = Speech.chooseVoice(voices, language);
+    speech.cancel();
+    Speech.splitForSpeech(targetText).forEach((chunk) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = preferredVoice?.lang || language;
+      utterance.rate = slow ? 0.6 : 0.9;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      if (preferredVoice) utterance.voice = preferredVoice;
+      utterance.onerror = (event) => {
+        if (event.error === "canceled" || event.error === "interrupted") return;
+        feedbackText.textContent = "No se pudo reproducir el audio. Comprueba las voces y el sonido de tu dispositivo.";
+        feedbackText.className = "feedback";
+      };
+      speech.speak(utterance);
+    });
+    // Safari y Chrome a veces dejan la cola en pausa tras cambiar de pestaña.
+    if (speech.paused) speech.resume();
   };
-  speech.cancel();
-  speech.speak(utterance);
+
+  // iOS solo permite hablar dentro del mismo toque: si ya hay voces, sin esperar.
+  const voices = speech.getVoices();
+  if (voices.length) speakWith(voices);
+  else loadSpeechVoices().then(speakWith);
 }
 
-function chooseSpeechVoice(voices, language) {
-  const normalizedLanguage = language.toLocaleLowerCase("en");
-  const languagePrefix = normalizedLanguage.split("-")[0];
-  const candidates = voices.filter((voice) =>
-    voice.lang.toLocaleLowerCase("en").split("-")[0] === languagePrefix
-  );
-  if (!candidates.length) return null;
+let lastSpoken = { text: "", at: 0, slow: false };
+let speechVoicesPromise = null;
 
-  const qualityVoiceNames = /enhanced|premium|natural|neural/i;
-  return candidates.reduce((best, voice) => {
-    const score = (voice.lang.toLocaleLowerCase("en") === normalizedLanguage ? 100 : 0) +
-      (qualityVoiceNames.test(`${voice.name} ${voice.voiceURI}`) ? 40 : 0) +
-      (voice.default ? 20 : 0);
-    const bestScore = (best.lang.toLocaleLowerCase("en") === normalizedLanguage ? 100 : 0) +
-      (qualityVoiceNames.test(`${best.name} ${best.voiceURI}`) ? 40 : 0) +
-      (best.default ? 20 : 0);
-    return score > bestScore ? voice : best;
-  });
+// La lista de voces llega tarde en Chrome y Safari: se espera a "voiceschanged".
+function loadSpeechVoices() {
+  const speech = window.speechSynthesis;
+  const current = speech.getVoices();
+  if (current.length) return Promise.resolve(current);
+  if (!speechVoicesPromise) {
+    speechVoicesPromise = new Promise((resolve) => {
+      const finish = () => {
+        speech.removeEventListener?.("voiceschanged", finish);
+        resolve(speech.getVoices());
+      };
+      speech.addEventListener?.("voiceschanged", finish);
+      setTimeout(finish, 1200);
+    }).then((voices) => {
+      if (!voices.length) speechVoicesPromise = null;
+      return voices;
+    });
+  }
+  return speechVoicesPromise;
 }
+
+if ("speechSynthesis" in window) loadSpeechVoices();
 
 function playAudio() {
   const current = activeSteps[currentStepIndex];
