@@ -2232,3 +2232,58 @@ body,
   color: #2b2b2b;
   font-weight: 800;
 }
+
+/* ==========================================================
+   Tema "Lima eléctrica" (modo oscuro).
+   Para volver a los colores anteriores, borra este bloque.
+   ========================================================== */
+:root {
+  color-scheme: dark;
+
+  /* Superficies */
+  --paper-white: #0f1115;   /* fondo base y texto sobre colores vivos */
+  --polar: #1c1f26;         /* tarjetas y zonas secundarias */
+  --line: #2a2e37;
+  --canvas: #0f1115;
+  --canvas-deep: #1c1f26;
+
+  /* Texto */
+  --charcoal: #f4f4f5;
+  --pencil-gray: #a1a1aa;
+  --faded-gray: #6b7080;
+  --night-ink: #f4f4f5;
+
+  /* Acento principal: lima */
+  --eager-green: #c6f432;
+  --eager-green-dark: #9cc41f;
+  --green-ink: #c6f432;
+  --fresh-leaf: #8fb82a;
+  --storybook-green: #2a3312;
+  --green-wash: #181d0e;
+
+  /* Acento secundario: violeta (antes azul) */
+  --spark-blue: #8b5cf6;
+  --spark-blue-dark: #6d3fd9;
+  --blue-ink: #c4b5fd;
+  --blue-wash: #1f1a33;
+
+  --cardinal: #ff6b6b;
+}
+
+.showcase-card figcaption {
+  background: #1c1f26;
+  color: #f4f4f5;
+}
+
+/* Avisos que tenían colores fijos claros */
+.hud-streak-active,
+.combo {
+  background: #2e2310;
+  color: #ffc04d;
+}
+
+.grammar-tip {
+  border-left-color: #ffb020;
+  background: #1f1a10;
+  color: #f1e3c2;
+}
