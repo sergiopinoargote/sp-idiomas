@@ -39,6 +39,12 @@
 
 La app no usa contraseñas. El usuario escribe su email y Supabase le envía un enlace de acceso (`signInWithOtp`). Al abrirlo se crea la sesión y el progreso guardado en el dispositivo se sincroniza con la base de datos.
 
+<p align="center">
+  <img src="docs/diagramas/login.png" alt="Diagrama de flujo del login: email, validación, enlace mágico de Supabase, sesión y sincronización" width="520">
+</p>
+
+Diagrama interactivo en [`docs/diagramas/login.html`](docs/diagramas/login.html).
+
 ## Ejecutarla en local
 
 ```bash

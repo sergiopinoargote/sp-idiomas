@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login de SP Idiomas · Diagrama de flujo</title>
+  <meta name="claude:search" content="Diagrama de flujo del inicio de sesión de la app SP Idiomas. Muestra cómo el usuario escribe su email, recibe un enlace mágico de Supabase y entra sin contraseña, con las ramas de error que vuelven al formulario. Estilo oscuro moderno con verde lima y violeta.">
+
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #0f1115;
+      --color-ink:    #f4f4f5;
+      --color-muted:  #8b8f98;
+      --color-accent: #c6f432;
+      --color-accent-ink: #c6f432;
+      --font-sans: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1000px; width: 100%; min-width: 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+      margin-bottom: 0.4rem;
+    }
+    .lede { color: var(--color-muted); font-size: 0.95rem; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 760px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Diagrama de flujo · SP Idiomas</p>
+    <h1>Cómo inicia sesión un usuario</h1>
+    <p class="lede">Acceso sin contraseña: Supabase envía un enlace mágico al email (signInWithOtp).</p>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 930" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d">
+        <title id="t">Login de SP Idiomas</title>
+        <desc id="d">El usuario abre Cuenta, escribe su email, la app valida el formato, Supabase envía un enlace, el usuario lo abre, se crea la sesión y se sincroniza el progreso. Los errores vuelven al formulario.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(244,244,245,0.07)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8b8f98"/></marker>
+          <marker id="arrow-violet" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8b5cf6"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c6f432"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#0f1115"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+
+        <!-- Flechas (detrás de los nodos) -->
+        <g stroke="#8b8f98" stroke-width="1.2" fill="none">
+          <line x1="500" y1="88"  x2="500" y2="120" marker-end="url(#arrow)"/>
+          <line x1="500" y1="168" x2="500" y2="192" marker-end="url(#arrow)"/>
+          <line x1="500" y1="288" x2="500" y2="328" marker-end="url(#arrow)"/>
+          <line x1="500" y1="376" x2="500" y2="400" marker-end="url(#arrow)"/>
+          <line x1="500" y1="496" x2="500" y2="536" marker-end="url(#arrow)"/>
+          <line x1="500" y1="584" x2="500" y2="616" marker-end="url(#arrow)"/>
+          <line x1="500" y1="664" x2="500" y2="696" marker-end="url(#arrow)"/>
+          <!-- Decisión 1: NO → error -->
+          <path d="M600 240 H780 V320" marker-end="url(#arrow)"/>
+          <!-- Decisión 2: NO → error -->
+          <path d="M600 448 H780 V384" marker-end="url(#arrow)"/>
+          <!-- Error → vuelve al formulario -->
+          <path d="M880 352 H930 V144 H580" stroke="#8b5cf6" stroke-dasharray="5 4" marker-end="url(#arrow-violet)"/>
+        </g>
+        <line x1="500" y1="744" x2="500" y2="776" stroke="#c6f432" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- Etiquetas de flechas -->
+        <g font-family="ui-monospace, Menlo, monospace" font-size="8" letter-spacing="0.12em" text-anchor="middle">
+          <rect x="676" y="220" width="24" height="12" rx="2" fill="#0f1115"/>
+          <text x="688" y="229" fill="#8b8f98">NO</text>
+          <rect x="508" y="298" width="24" height="12" rx="2" fill="#0f1115"/>
+          <text x="520" y="307" fill="#8b8f98">SÍ</text>
+          <rect x="676" y="428" width="24" height="12" rx="2" fill="#0f1115"/>
+          <text x="688" y="437" fill="#8b8f98">NO</text>
+          <rect x="508" y="506" width="24" height="12" rx="2" fill="#0f1115"/>
+          <text x="520" y="515" fill="#8b8f98">SÍ</text>
+          <rect x="934" y="240" width="58" height="12" rx="2" fill="#0f1115"/>
+          <text x="963" y="249" fill="#a78bfa">REINTENTA</text>
+        </g>
+
+        <g font-family="Nunito, ui-rounded, system-ui, sans-serif" text-anchor="middle">
+          <!-- Inicio -->
+          <rect x="420" y="40" width="160" height="48" rx="20" fill="#16181e" stroke="#4a4f5c"/>
+          <text x="500" y="61" fill="#f4f4f5" font-size="12.5" font-weight="700">Abre «Cuenta»</text>
+          <text x="500" y="76" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">authDialog</text>
+
+          <!-- Paso: email -->
+          <rect x="420" y="120" width="160" height="48" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="141" fill="#f4f4f5" font-size="12.5" font-weight="700">Escribe su email</text>
+          <text x="500" y="156" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">#authEmail</text>
+
+          <!-- Decisión 1 -->
+          <polygon points="500,192 600,240 500,288 400,240" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="237" fill="#f4f4f5" font-size="12" font-weight="700">¿Formato de</text>
+          <text x="500" y="251" fill="#f4f4f5" font-size="12" font-weight="700">email válido?</text>
+
+          <!-- Paso: enviar enlace -->
+          <rect x="420" y="328" width="160" height="48" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="349" fill="#f4f4f5" font-size="12.5" font-weight="700">Supabase envía enlace</text>
+          <text x="500" y="364" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">signInWithOtp()</text>
+
+          <!-- Decisión 2 -->
+          <polygon points="500,400 600,448 500,496 400,448" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="445" fill="#f4f4f5" font-size="12" font-weight="700">¿Se envió</text>
+          <text x="500" y="459" fill="#f4f4f5" font-size="12" font-weight="700">el enlace?</text>
+
+          <!-- Error compartido -->
+          <rect x="680" y="320" width="200" height="64" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="780" y="345" fill="#f4f4f5" font-size="12.5" font-weight="700">Muestra el error</text>
+          <text x="780" y="361" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">setAuthStatus(msg, true)</text>
+          <text x="780" y="374" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">vuelve al formulario</text>
+
+          <!-- Paso: aviso -->
+          <rect x="420" y="536" width="160" height="48" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="557" fill="#f4f4f5" font-size="12.5" font-weight="700">«Revisa tu email»</text>
+          <text x="500" y="572" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">mensaje en pantalla</text>
+
+          <!-- Paso: abre enlace -->
+          <rect x="420" y="616" width="160" height="48" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="637" fill="#f4f4f5" font-size="12.5" font-weight="700">Abre el enlace</text>
+          <text x="500" y="652" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">en el mismo dispositivo</text>
+
+          <!-- Paso: sesión -->
+          <rect x="420" y="696" width="160" height="48" rx="6" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="500" y="717" fill="#f4f4f5" font-size="12.5" font-weight="700">Sesión iniciada</text>
+          <text x="500" y="732" fill="#8b8f98" font-size="9" font-family="ui-monospace, Menlo, monospace">onAuthChange · SIGNED_IN</text>
+
+          <!-- Fin (foco) -->
+          <rect x="410" y="776" width="180" height="56" rx="20" fill="#c6f432" stroke="#c6f432" stroke-width="1.4"/>
+          <text x="500" y="801" fill="#0f1115" font-size="12.5" font-weight="800">Sincroniza el progreso</text>
+          <text x="500" y="817" fill="#3d4a00" font-size="9" font-family="ui-monospace, Menlo, monospace">syncNow()</text>
+        </g>
+
+        <!-- Leyenda -->
+        <line x1="40" y1="866" x2="960" y2="866" stroke="rgba(244,244,245,0.12)" stroke-width="0.8"/>
+        <text x="40" y="884" fill="#8b8f98" font-size="8" font-family="ui-monospace, Menlo, monospace" letter-spacing="0.18em">LEYENDA · LA FORMA INDICA EL TIPO</text>
+        <g font-family="Nunito, ui-rounded, system-ui, sans-serif" font-size="9.5" fill="#8b8f98">
+          <rect x="40" y="898" width="24" height="12" rx="6" fill="#16181e" stroke="#4a4f5c"/>
+          <text x="72" y="908">Inicio / fin</text>
+          <rect x="200" y="898" width="24" height="12" rx="2" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="232" y="908">Paso</text>
+          <polygon points="342,904 354,898 366,904 354,910" fill="#1c1f26" stroke="#4a4f5c"/>
+          <text x="374" y="908">Decisión</text>
+          <line x1="480" y1="904" x2="508" y2="904" stroke="#c6f432" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+          <text x="516" y="908">Resultado final</text>
+          <line x1="640" y1="904" x2="668" y2="904" stroke="#8b8f98" stroke-width="1.2" marker-end="url(#arrow)"/>
+          <text x="676" y="908">Flujo</text>
+          <line x1="760" y1="904" x2="788" y2="904" stroke="#8b5cf6" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#arrow-violet)"/>
+          <text x="796" y="908">Reintento</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
