@@ -3,3 +3,6 @@
 .playwright-mcp/
 
 dist/
+
+# Herramientas locales
+claude-webkit/
