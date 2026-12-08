@@ -37,6 +37,41 @@
           <p>Elige un idioma para ver el curso disponible. Tu progreso se guarda en este dispositivo.</p>
         </div>
         <div class="language-grid" id="languageGrid" aria-label="Idiomas disponibles"></div>
+        <section class="showcase" id="showcase" aria-labelledby="showcaseTitle">
+          <h2 id="showcaseTitle">Aprende con situaciones reales</h2>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/saludos.svg" alt="Dos personas se saludan con la mano" width="380" height="220" loading="lazy">
+            <figcaption>Saludos</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/datos.svg" alt="Una persona se presenta junto a su documento de identidad" width="380" height="220" loading="lazy">
+            <figcaption>Presentarte</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/familia.svg" alt="Una familia con una niña delante de su casa" width="380" height="220" loading="lazy">
+            <figcaption>Familia</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/trabajo.svg" alt="Una persona trabaja en su escritorio con un portátil" width="380" height="220" loading="lazy">
+            <figcaption>Trabajo</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/casa.svg" alt="Una persona enseña su casa, con un árbol y un sofá" width="380" height="220" loading="lazy">
+            <figcaption>Casa</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/transporte.svg" alt="Un autobús llega a la parada donde espera una persona" width="380" height="220" loading="lazy">
+            <figcaption>Transporte</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/compras.svg" alt="Una persona compra fruta en un puesto del mercado" width="380" height="220" loading="lazy">
+            <figcaption>Compras</figcaption>
+          </figure>
+          <figure class="showcase-card">
+            <img src="./assets/scenes/historias.svg" alt="Una persona lee un libro y recuerda un viaje y una fecha" width="380" height="220" loading="lazy">
+            <figcaption>Historias</figcaption>
+          </figure>
+        </section>
       </section>
 
       <section class="screen" id="courseScreen" hidden>
@@ -184,14 +219,19 @@
         </div>
 
         <footer class="footer">
-          <div id="feedbackText" class="feedback" role="status" aria-live="polite"></div>
+          <div class="coach">
+            <img class="mascot" id="lessonMascot" src="./assets/mascot/idle.svg" alt="" width="64" height="80">
+            <div id="feedbackText" class="feedback" role="status" aria-live="polite"></div>
+          </div>
           <button class="check-btn" id="checkBtn" type="button" disabled>Comprobar</button>
           <button class="check-btn continue-btn" id="continueBtn" type="button" hidden>Continuar</button>
         </footer>
       </section>
 
       <section class="screen complete-screen" id="completeScreen" hidden>
-        <p class="complete-badge" aria-hidden="true">🎉</p>
+        <div class="complete-hero" aria-hidden="true">
+          <img class="mascot" src="./assets/mascot/trophy.svg" alt="" width="144" height="180">
+        </div>
         <h1 id="completeTitle" tabindex="-1">¡Lección completada!</h1>
         <div class="complete-stats">
           <div class="complete-stat">
@@ -211,10 +251,11 @@
           </div>
         </div>
         <button class="check-btn continue-btn" id="completeContinue" type="button">Continuar</button>
+        <div class="confetti" id="completeConfetti" aria-hidden="true"></div>
       </section>
     </main>
     <p class="offline-note" id="offlineNote" role="status"></p>
-    <p class="offline-note site-links"><a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos</a> · <a href="./licencias.html">Licencias</a></p>
+    <p class="offline-note site-links"><a href="./privacidad/">Privacidad</a> · <a href="./terminos/">Términos</a> · <a href="./licencias/">Licencias</a></p>
   </div>
 
   <script src="./curriculum-a1-it.js" defer></script>
@@ -239,7 +280,11 @@
   <script src="./effects.js" defer></script>
   <script src="./speech.js" defer></script>
   <script src="./emoji.js" defer></script>
+  <script src="./mascot.js" defer></script>
   <script src="./ui-i18n.js" defer></script>
   <script src="./script.js" defer></script>
+  <script src="./vendor/gsap.min.js" defer></script>
+  <script src="./vendor/ScrollTrigger.min.js" defer></script>
+  <script src="./parallax.js" defer></script>
 </body>
 </html>

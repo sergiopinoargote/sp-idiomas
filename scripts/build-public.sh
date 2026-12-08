@@ -8,13 +8,14 @@ cd "$(dirname "$0")/.."
 rm -rf dist
 mkdir dist
 
-cp index.html licencias.html privacidad.html terminos.html style.css manifest.json sw.js config.js api.js gamification.js \
-   effects.js speech.js emoji.js ui-i18n.js script.js learning-resources.js \
+cp index.html style.css manifest.json sw.js config.js api.js gamification.js \
+   effects.js speech.js emoji.js mascot.js parallax.js ui-i18n.js script.js learning-resources.js \
    curriculum-*.js logo-sp-idiomas-192.png logo-sp-idiomas-512.png \
    _headers robots.txt dist/
 mkdir dist/vendor dist/assets
-cp vendor/supabase.js dist/vendor/
-cp -R assets/emoji assets/scenes dist/assets/
+cp -R privacidad terminos licencias dist/
+cp vendor/supabase.js vendor/gsap.min.js vendor/ScrollTrigger.min.js dist/vendor/
+cp -R assets/emoji assets/scenes assets/flags assets/mascot dist/assets/
 
 # Comprobaciones: ninguna clave secreta en lo publicado (solo puede haber la clave pública "anon").
 node -e '
@@ -35,7 +36,7 @@ for (const file of files) {
 process.exit(bad ? 1 : 0);
 ' || { echo "No publiques: hay una clave secreta en dist/." >&2; exit 1; }
 # Las páginas legales no pueden salir con huecos sin rellenar.
-if grep -rn "\[\[" dist/*.html >/dev/null 2>&1; then
+if grep -rn "\[\[" dist/privacidad dist/terminos dist/licencias dist/index.html >/dev/null 2>&1; then
   echo "ERROR: faltan datos en las páginas legales (aún hay [[RESPONSABLE]] o [[CORREO]]). Ejecuta: bash scripts/set-contact.sh \"Nombre\" correo@dominio" >&2
   exit 1
 fi

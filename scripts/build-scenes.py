@@ -7,6 +7,7 @@ Todas comparten los mismos personajes y animaciones para mantener un estilo úni
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "scenes"
+MASCOT_OUT = OUT.parent / "mascot"
 W, H, GROUND = 380, 220, 196
 
 STYLE = """
@@ -54,6 +55,10 @@ SHIRT = {"grape": ("#a560e8", "#8a46cc"), "orange": ("#ff9600", "#e08600"), "blu
          "coral": ("#ff5c5c", "#e04444"), "green": ("#58cc02", "#58a700"), "rose": ("#f0569b", "#d43f83")}
 
 
+SMILE = '<path d="M-10,-111q10,10 20,0" fill="#fff" stroke="#2b2b2b" stroke-width="3" stroke-linejoin="round"/>'
+GRIN = '<path d="M-12,-112q12,20 24,0z" fill="#fff" stroke="#2b2b2b" stroke-width="3" stroke-linejoin="round"/>'
+
+
 def hair(style, color):
     cap = f'<path d="M-33,-122a33,34 0 0 1 66,0c-10,-13-22,-17-33,-17s-23,4-33,17z" fill="{color}"/>'
     if style == "bun":
@@ -68,16 +73,16 @@ def hair(style, color):
 
 
 def person(x, shirt="grape", skin="light", hair_style="short", hair_color="#4b2e1e", pants="#3c2f7a",
-           wave=None, scale=1.0, bob="bob", y=GROUND, holding=""):
-    """wave: 'left', 'right' o None. holding: SVG extra dibujado delante del cuerpo."""
+           wave=None, scale=1.0, bob="bob", y=GROUND, holding="", mouth=None):
+    """wave: 'left', 'right', 'both' o None. mouth: SVG que sustituye a la sonrisa. holding: SVG extra dibujado delante del cuerpo."""
     main, dark = SHIRT[shirt]
     tone = SKIN[skin]
     left = f'<rect x="-38" y="-86" width="14" height="46" rx="7" fill="{dark}"/>'
     right = f'<rect x="24" y="-86" width="14" height="46" rx="7" fill="{dark}"/>'
-    if wave == "right":
+    if wave in ("right", "both"):
         right = (f'<g class="arm wave"><rect x="24" y="-136" width="14" height="58" rx="7" fill="{main}"/>'
                  f'<circle cx="31" cy="-138" r="10" fill="{tone}"/></g>')
-    if wave == "left":
+    if wave in ("left", "both"):
         left = (f'<g class="arm wave2"><rect x="-38" y="-136" width="14" height="58" rx="7" fill="{main}"/>'
                 f'<circle cx="-31" cy="-138" r="10" fill="{tone}"/></g>')
     return f"""
@@ -91,7 +96,7 @@ def person(x, shirt="grape", skin="light", hair_style="short", hair_color="#4b2e
   {hair(hair_style, hair_color)}
   <g class="blink"><circle cx="-11" cy="-122" r="4" fill="#2b2b2b"/><circle cx="11" cy="-122" r="4" fill="#2b2b2b"/></g>
   <circle cx="-20" cy="-111" r="5" fill="#ff7a7a" opacity=".55"/><circle cx="20" cy="-111" r="5" fill="#ff7a7a" opacity=".55"/>
-  <path d="M-10,-111q10,10 20,0" fill="#fff" stroke="#2b2b2b" stroke-width="3" stroke-linejoin="round"/>
+  {mouth or SMILE}
   {holding}
 </g></g>"""
 
@@ -280,6 +285,40 @@ SCENES = {"saludos": scene_saludos, "datos": scene_datos, "familia": scene_famil
           "casa": scene_casa, "transporte": scene_transporte, "compras": scene_compras, "historias": scene_historias}
 
 
+def mascot_moods():
+    """El personaje de la app en sus cinco ánimos, con el mismo lienzo para que no salte al cambiar."""
+    def guide(**extra):
+        return person(0, shirt="green", skin="tan", hair_style="curly", y=0, **extra)
+
+    stars = "".join(f'<path class="{cls}" d="M{x},{y - 9}l3,6 6,3-6,3-3,6-3,-6-6,-3 6,-3z" fill="#ff9600"/>'
+                    for x, y, cls in [(-58, -150, "twinkle"), (60, -120, "twinkle2")])
+    # Pulgar arriba: anima a reintentar sin que fallar parezca un castigo.
+    thumb = ('<g class="float"><rect x="44" y="-92" width="9" height="22" rx="4.5" fill="#d99a6c"/>'
+             '<rect x="38" y="-76" width="26" height="22" rx="9" fill="#d99a6c"/>'
+             '<path d="M50,-69h12M50,-62h12" stroke="#b97d52" stroke-width="2" stroke-linecap="round"/></g>')
+    cup = ('<g class="float"><path d="M-26,-74h-8a10,10 0 0 0 10,20M26,-74h8a10,10 0 0 1-10,20" fill="none" stroke="#e08600" stroke-width="5"/>'
+           '<path d="M-24,-80h48v14a24,24 0 0 1-48,0z" fill="#ffc800" stroke="#e08600" stroke-width="3" stroke-linejoin="round"/>'
+           '<rect x="-5" y="-43" width="10" height="12" fill="#e08600"/><rect x="-18" y="-33" width="36" height="10" rx="3" fill="#a560e8"/>'
+           '<path d="M0,-73l3,6 7,1-5,5 1,7-6,-3-6,3 1,-7-5,-5 7,-1z" fill="#fff"/>'
+           '<circle cx="-25" cy="-52" r="9" fill="#d99a6c"/><circle cx="25" cy="-52" r="9" fill="#d99a6c"/></g>')
+    confetti = "".join(f'<rect class="{cls}" x="{x}" y="{y}" width="9" height="9" rx="2" fill="{color}"/>'
+                       for x, y, color, cls in [(-68, -176, "#ff5c5c", "float"), (-34, -186, "#1cb0f6", "float2"),
+                                                (30, -184, "#a560e8", "float"), (62, -170, "#ffc800", "float2"),
+                                                (-70, -82, "#a560e8", "float2"), (64, -74, "#ff5c5c", "float")])
+    return {"idle": guide(), "happy": guide(wave="right", mouth=GRIN) + stars,
+            "retry": guide() + thumb, "party": guide(wave="both", mouth=GRIN) + confetti,
+            "trophy": guide(mouth=GRIN, holding=cup) + confetti}
+
+
+def write_mascot():
+    MASCOT_OUT.mkdir(parents=True, exist_ok=True)
+    for mood, body in mascot_moods().items():
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -190 160 200">'
+               f"<style>{STYLE.strip()}</style>{body}</svg>\n")
+        (MASCOT_OUT / f"{mood}.svg").write_text(svg, encoding="utf-8")
+        print(f"mascot/{mood}.svg  {len(svg) / 1024:.1f} KB")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, build in SCENES.items():
@@ -288,6 +327,8 @@ def main():
                f"<title>{label}</title><style>{STYLE.strip()}</style>{body}</svg>\n")
         (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
         print(f"{name}.svg  {len(svg) / 1024:.1f} KB  — {label}")
+
+    write_mascot()
 
 
 if __name__ == "__main__":

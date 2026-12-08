@@ -32,6 +32,20 @@
     root.requestAnimationFrame(tick);
   }
 
+  // Las posiciones van por CSSOM (style.setProperty), que la política de seguridad sí permite.
+  function confetti(layer, count = 36) {
+    if (!layer) return;
+    layer.replaceChildren();
+    if (prefersReducedMotion()) return;
+    for (let i = 0; i < count; i += 1) {
+      const piece = root.document.createElement("i");
+      piece.style.setProperty("--x", `${Math.round(((i + Math.random()) / count) * 100)}%`);
+      piece.style.setProperty("--delay", `${(Math.random() * 0.5).toFixed(2)}s`);
+      piece.style.setProperty("--turn", `${Math.round(Math.random() * 720 - 360)}deg`);
+      layer.append(piece);
+    }
+  }
+
   function buzz(ms = 80) {
     try {
       root.navigator.vibrate?.(ms);
@@ -70,5 +84,5 @@
     }
   }
 
-  root.Effects = { playFx, countUp, buzz, chime, SOUND_KEY };
+  root.Effects = { playFx, countUp, confetti, buzz, chime, SOUND_KEY };
 })(window);

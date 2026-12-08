@@ -110,6 +110,7 @@ const progressBar = document.getElementById("progressBar");
 const progressFill = document.getElementById("progressFill");
 const stepCount = document.getElementById("stepCount");
 const feedbackText = document.getElementById("feedbackText");
+const lessonMascot = document.getElementById("lessonMascot");
 const checkBtn = document.getElementById("checkBtn");
 const continueBtn = document.getElementById("continueBtn");
 const audioBtn = document.getElementById("audioBtn");
@@ -321,10 +322,18 @@ function renderLanguages() {
     button.type = "button";
     button.className = `language-card${language.available ? " available" : ""}`;
     button.disabled = !language.available;
+    // Imagen en lugar del emoji: Windows no dibuja las banderas de países.
     const flag = document.createElement("span");
     flag.className = "language-flag";
     flag.setAttribute("aria-hidden", "true");
-    flag.textContent = language.flag;
+    const flagImage = document.createElement("img");
+    flagImage.src = `./assets/flags/${language.id}.svg`;
+    flagImage.alt = "";
+    flagImage.width = 40;
+    flagImage.height = 40;
+    flagImage.decoding = "async";
+    flagImage.addEventListener("error", () => { flag.textContent = language.flag; }, { once: true });
+    flag.append(flagImage);
     const name = document.createElement("span");
     name.className = "language-name";
     name.textContent = language.name;
@@ -964,6 +973,7 @@ function renderStep() {
   audioBtn.hidden = true;
   feedbackText.textContent = "";
   feedbackText.className = "feedback";
+  Mascot.show(lessonMascot, "idle");
   checkBtn.disabled = true;
   checkBtn.hidden = true;
   continueBtn.hidden = false;
@@ -1360,6 +1370,7 @@ function registerMistake() {
   renderCombo();
   Effects.playFx(answerArea, "fx-shake");
   Effects.buzz();
+  reactMascot(false);
 }
 
 function registerHit() {
@@ -1368,6 +1379,18 @@ function registerHit() {
   optionsContainer.querySelector('.option-btn[aria-pressed="true"]')?.classList.add("is-correct");
   Effects.playFx(feedbackText, "fx-pop");
   Effects.chime();
+  reactMascot(true);
+}
+
+// Elegir otra opción o volver a escribir cuenta como un nuevo intento.
+answerArea.addEventListener("click", (event) => {
+  if (event.target.closest(".option-btn")) Mascot.rest(lessonMascot);
+});
+answerArea.addEventListener("input", () => Mascot.rest(lessonMascot));
+
+function reactMascot(correct) {
+  Mascot.show(lessonMascot, Mascot.moodFor({ correct, combo }));
+  Effects.playFx(lessonMascot, "fx-pop");
 }
 
 function normalizeAnswer(value) {
@@ -1406,6 +1429,7 @@ function continueLesson() {
       selectedAnswer = null;
       feedbackText.textContent = "";
       feedbackText.className = "feedback";
+      Mascot.show(lessonMascot, "idle");
       renderDialogueTurn(current.step);
       return;
     }
@@ -1479,6 +1503,7 @@ function showCompletion({ xpGained, totalXp, streak }) {
   levelBar.setAttribute("aria-valuenow", String(after.percent));
   levelFill.style.width = `${leveledUp ? 0 : before.percent}%`;
   showScreen("complete");
+  Effects.confetti(document.getElementById("completeConfetti"));
   Effects.countUp(document.getElementById("completeXp"), 0, xpGained);
   requestAnimationFrame(() => {
     levelFill.style.width = `${after.percent}%`;
